@@ -6,25 +6,6 @@ from playwright.sync_api import Locator, Page, expect
 
 from pages.base_page import BasePage
 
-# The layout tab renders each slide as a fixed-size [data-output-unit] box of absolutely positioned
-# ".el" elements: a <div> per text box, a <table> per table, an inline <svg> per chart or shape (shapes carry
-# data-shape) and <div>s wrapping a logo/flag <img>. Elements nested in another .el (table cell marks) belong
-# to it. (Replaces the data-pptx-type markup, found gone on 2026-10-22.)
-_LAYOUT_ELEMENTS_JS = """
-(root) => Array.from(root.querySelectorAll('[data-output-unit] .el'))
-    .filter((el) => !el.parentElement.closest('.el'))
-    .map((el) => {
-        const tag = el.tagName.toLowerCase();
-        const text = (el.innerText ?? el.textContent ?? '').trim();
-        let kind = 'other';
-        if (tag === 'div') kind = !text && el.querySelector('img, svg, canvas') ? 'image' : 'text';
-        else if (tag === 'table') kind = 'table';
-        else if (tag === 'svg' && !el.hasAttribute('data-shape') && el.querySelector('text')) kind = 'chart';
-        return { id: el.getAttribute('data-id') || '', kind, text };
-    })
-"""
-
-
 # The Content tab is usually hidden behind the Layout tab when its text is read, and innerText of a hidden element
 # falls back to raw textContent, which glues table cells and paragraphs together ("Total revenues2,200,0004,400,000").
 # This walk adds the separators itself, so the result doesn't depend on which tab is showing: one line per block or
@@ -59,10 +40,18 @@ _READABLE_TEXT_JS = """
         const isRow = tag === 'TR' || role === 'row';
         const isBlock = isRow || BLOCKS.has(tag);
         const breakMark = inCell ? ' ' : '\\n';
+        // a <span> laid out as its own box (display: block/flex, or an item of a flex/grid row) sits apart from
+        // its neighbours on screen with no whitespace between them in the DOM: "case" "," "Euronext",
+        // "2024 growth: 7%" "2025 growth: 5.2%" (layout chart labels and source lines, 2026-10-31)
+        const ownBox = !isCell && !isBlock && node !== root && (
+            !getComputedStyle(node).display.startsWith('inline')
+            || /flex|grid/.test(getComputedStyle(node.parentElement).display));
         if (isCell) out.push(' | ');
         else if (isBlock) out.push(breakMark);
+        else if (ownBox) out.push(' ');
         for (const child of node.childNodes) walk(child, inCell || isCell);
         if (isBlock && !isCell) out.push(breakMark);
+        else if (ownBox) out.push(' ');
     };
     walk(root, false);
     return out.join('').split('\\n')
@@ -70,6 +59,80 @@ _READABLE_TEXT_JS = """
         .filter(Boolean)
         .join('\\n');
 }
+"""
+
+# Slides come in three markups, all still in use (confirmed live 2026-10-31):
+#  - "pptx" (older templates): each slide is a [data-output-unit] of absolutely positioned [data-pptx-type] blocks —
+#    text, section-header, bullet-list (<ul>), sources, pagination, table (a <div> around a <table>), chart and image
+#    (rendered images), shape/divider (decoration) — plus grid/compound containers whose cells are blocks themselves.
+#  - ".el": the same slide built from ".el" elements — a <div> per text box, a <table> per table, an inline <svg> per
+#    chart or shape (shapes carry data-shape), <div>s wrapping a logo/flag <img>. Elements nested in another .el
+#    (table cell marks) belong to it.
+#  - Templates with slide chrome (e.g. "HPO / ..."): a pptx slide whose logo and page footer come from a second,
+#    nested [data-output-unit] of .el elements.
+# Helpers shared by the layout scripts below: slidesOf() returns the outermost units (the nested chrome unit is part
+# of its slide), topElementsOf() the top-level blocks/elements of a slide, leafElementsOf() the same with grid and
+# compound containers replaced by their cells, kindOf() text|table|chart|image|other.
+_LAYOUT_HELPERS_JS = """
+    const ELEMENT = '.el, [data-pptx-type]';
+    const PPTX_KINDS = {
+        text: 'text', 'section-header': 'text', 'bullet-list': 'text', pagination: 'text',
+        table: 'table', chart: 'chart', image: 'image', shape: 'other', divider: 'other', 'vertical-divider': 'other',
+    };
+    const slidesOf = (root) => Array.from(root.querySelectorAll('[data-output-unit]'))
+        .filter((unit) => !unit.parentElement.closest('[data-output-unit]'));
+    const topElementsOf = (slide) => Array.from(slide.querySelectorAll(ELEMENT))
+        .filter((el) => !el.parentElement.closest(ELEMENT));
+    const cellsOf = (el) => el.hasAttribute('data-pptx-type')
+        ? Array.from(el.querySelectorAll('[data-pptx-type]'))
+            .filter((cell) => cell.parentElement.closest('[data-pptx-type]') === el)
+        : [];
+    const leafElementsOf = (slide) => {
+        const out = [];
+        const visit = (el) => {
+            const cells = cellsOf(el);
+            if (cells.length) cells.forEach(visit);
+            else out.push(el);
+        };
+        topElementsOf(slide).forEach(visit);
+        return out;
+    };
+    const kindOf = (el, text) => {
+        const type = el.getAttribute('data-pptx-type');
+        if (type !== null) {
+            if (type in PPTX_KINDS) return PPTX_KINDS[type];
+            // "sources" is left empty on slides of sections that cite nothing (Approach & Framing, 2026-10-31), and
+            // an unknown type may not be a text box at all: a text box only when it has text, never reported empty
+            return text ? 'text' : 'other';
+        }
+        const tag = el.tagName.toLowerCase();
+        if (tag === 'div') return !text && el.querySelector('img, svg, canvas') ? 'image' : 'text';
+        if (tag === 'table') return 'table';
+        if (tag === 'svg' && !el.hasAttribute('data-shape') && el.querySelector('text')) return 'chart';
+        return 'other';
+    };
+"""
+
+# [{id, kind: text|table|chart|image|other, text}] for every leaf element of every slide, in slide order. Text is read
+# with _READABLE_TEXT_JS, so it doesn't depend on which tab is showing.
+_LAYOUT_ELEMENTS_JS = f"""
+(root) => {{
+    {_LAYOUT_HELPERS_JS.strip()}
+    const readable = {_READABLE_TEXT_JS.strip()};
+    return slidesOf(root).flatMap((slide) => leafElementsOf(slide).map((el) => {{
+        const text = readable(el).trim();
+        return {{ id: el.getAttribute('data-id') || el.getAttribute('data-pptx-id') || '', kind: kindOf(el, text), text }};
+    }}));
+}}
+"""
+
+# One string per top-level element of every slide (a grid or compound block read whole), for the slide's full text.
+_LAYOUT_TEXTS_JS = f"""
+(root) => {{
+    {_LAYOUT_HELPERS_JS.strip()}
+    const readable = {_READABLE_TEXT_JS.strip()};
+    return slidesOf(root).flatMap((slide) => topElementsOf(slide).map((el) => readable(el).trim())).filter(Boolean);
+}}
 """
 
 # Confirmed not a bug (manual review 2026-09-13 and 2026-09-15): this section's layout
@@ -120,24 +183,26 @@ GEOMETRY_TOLERANCE_PX = 2
 # Per slide: every text box's and table's ink rects (clipped by its own overflow, if hidden), whether the
 # element is actually painted (elementFromPoint — leftover template nodes can sit fully covered under a panel),
 # and the slide's own rect. The slide is scrolled into view first so elementFromPoint can see it.
-_SLIDE_GEOMETRY_JS = """
-(root) => Array.from(root.querySelectorAll('[data-output-unit]')).map((slide) => {
-    const transparent = (el) => {
+_SLIDE_GEOMETRY_JS = f"""
+(root) => {{
+{_LAYOUT_HELPERS_JS.strip()}
+return slidesOf(root).map((slide) => {{
+    const transparent = (el) => {{
         const style = getComputedStyle(el);
         return style.backgroundImage === 'none' && /^rgba\\(.*, 0\\)$|^transparent$/.test(style.backgroundColor);
-    };
-    slide.scrollIntoView({ block: 'center' });
+    }};
+    slide.scrollIntoView({{ block: 'center' }});
     const sr = slide.getBoundingClientRect();
     const scale = slide.offsetWidth ? sr.width / slide.offsetWidth : 1;  // slides render scaled to fit the panel
-    const elements = Array.from(slide.querySelectorAll('.el'))
-        .filter((el) => !el.parentElement.closest('.el') && ['DIV', 'TABLE'].includes(el.tagName))
-        .map((el) => {
+    const elements = leafElementsOf(slide)
+        .filter((el) => ['text', 'table'].includes(kindOf(el, (el.textContent || '').trim())))
+        .map((el) => {{
             const box = el.getBoundingClientRect();
             const style = getComputedStyle(el);
             const clipX = style.overflowX !== 'visible', clipY = style.overflowY !== 'visible';
             const rects = [];
             const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {{
                 if (!node.textContent.trim()) continue;
                 // a line's rect is the font's full content area, taller than the glyphs for display fonts
                 // (a big "Over 98%" figure's rect reached into the caption under it with no visible contact),
@@ -145,39 +210,41 @@ _SLIDE_GEOMETRY_JS = """
                 const fontSize = (parseFloat(getComputedStyle(node.parentElement).fontSize) || 0) * scale;
                 const range = document.createRange();
                 range.selectNodeContents(node);
-                for (const r of range.getClientRects()) {
+                for (const r of range.getClientRects()) {{
                     if (r.width <= 0 || r.height <= 0) continue;
                     const trim = fontSize && r.height > fontSize ? (r.height - fontSize) / 2 : 0;
                     const left = clipX ? Math.max(r.left, box.left) : r.left;
                     const right = clipX ? Math.min(r.right, box.right) : r.right;
                     const top = clipY ? Math.max(r.top + trim, box.top) : r.top + trim;
                     const bottom = clipY ? Math.min(r.bottom - trim, box.bottom) : r.bottom - trim;
-                    if (right > left && bottom > top) rects.push({ left, top, right, bottom });
-                }
-            }
+                    if (right > left && bottom > top) rects.push({{ left, top, right, bottom }});
+                }}
+            }}
             // painted = on top somewhere, or showing through a transparent text box drawn over it (that
             // being the overlap this check is after)
-            const painted = rects.some((r) => {
+            const painted = rects.some((r) => {{
                 const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
                 if (!hit) return false;
                 if (el.contains(hit)) return true;
-                const cover = hit.closest('.el');
-                return !!cover && cover.tagName === 'DIV' && transparent(cover);
-            });
-            return {
-                kind: el.tagName === 'TABLE' ? 'table' : 'text box',
+                const cover = hit.closest(ELEMENT);
+                return !!cover && kindOf(cover, (cover.textContent || '').trim()) === 'text' && transparent(cover);
+            }});
+            return {{
+                kind: kindOf(el, (el.textContent || '').trim()) === 'table' ? 'table' : 'text box',
                 text: (el.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 40),
                 painted,
                 rects,
-            };
-        })
+            }};
+        }})
         .filter((e) => e.rects.length);
-    return { slide: { left: sr.left, top: sr.top, right: sr.right, bottom: sr.bottom }, elements };
-})
+    return {{ slide: {{ left: sr.left, top: sr.top, right: sr.right, bottom: sr.bottom }}, elements }};
+}})
+}}
 """
 
 # A chart <svg> with labels but no drawn mark that has both width and height (axes and gridlines are flat
-# lines; bars, dots, areas and data lines aren't) — axes and labels with nothing plotted.
+# lines; bars, dots, areas and data lines aren't) — axes and labels with nothing plotted. Only the .el markup draws
+# charts as <svg>; pptx chart blocks are rendered images, which this can't look inside.
 _EMPTY_CHARTS_JS = """
 (root) => Array.from(root.querySelectorAll('[data-output-unit] svg.el:not([data-shape])'))
     .filter((svg) => !svg.parentElement.closest('.el') && svg.querySelector('text'))
@@ -264,9 +331,13 @@ class DeliverableSection:
             return f'Tag and title are identical ("{tag}") — the title looks unset.'
         return None
 
-    def subtitle_issue(self) -> str | None:
+    @property
+    def subtitle(self) -> str:
         subtitle = self.locator.locator("h2 + p")
-        if subtitle.count() == 0 or not subtitle.first.inner_text().strip():
+        return subtitle.first.inner_text().strip() if subtitle.count() else ""
+
+    def subtitle_issue(self) -> str | None:
+        if not self.subtitle:
             return "Missing subtitle under the section title."
         return None
 
@@ -301,6 +372,32 @@ class DeliverableSection:
         text = content_container.evaluate(_READABLE_TEXT_JS)
         return text.strip().removeprefix("Section’s content").strip()
 
+    def source_titles(self, settle_ms: int = 1_200) -> list[str]:
+        """Full titles of the sources this section cites, as the Sources side panel lists them. Clicking one of the
+        section's "Show reference N in sources" citation buttons switches the (open-by-default) panel to a "Data
+        sources" card scoped to this section; titles are read from each row's title attribute, since the visible text
+        is ellipsis-truncated. N is not always the row index (document page citations share one row, confirmed
+        2026-10-31), so this returns the whole card rather than mapping each reference. A section with no citation
+        buttons cites no sources of its own and returns []."""
+        refs = self.locator.locator('button[aria-label^="Show reference"]')
+        if refs.count() == 0:
+            return []
+        # dispatched rather than clicked: the buttons live in the Content tab, usually hidden behind the Layout tab
+        refs.first.dispatch_event("click")
+        page = self.locator.page
+        card_heading = page.locator("button span", has_text=re.compile(r"^\s*Data sources\s*$"))
+        try:
+            expect(card_heading.first).to_be_visible(timeout=5_000)
+        except AssertionError:
+            return []
+        # the card swaps in place when moving between sections, so give it time to re-render with this section's rows
+        page.wait_for_timeout(settle_ms)
+        card = card_heading.first.locator("xpath=ancestor::div[contains(@class, 'rounded-lg')][1]")
+        titles = card.locator('div[role="button"] > span.truncate[title]').evaluate_all(
+            "spans => spans.map((s) => s.getAttribute('title').trim()).filter(Boolean)"
+        )
+        return list(dict.fromkeys(titles))
+
     def _layout_elements(self) -> list[dict]:
         """[{id, kind: text|table|chart|image|other, text}] for every top-level element of every slide."""
         return self._layout_body.first.evaluate(_LAYOUT_ELEMENTS_JS)
@@ -308,7 +405,7 @@ class DeliverableSection:
     def layout_text(self) -> str:
         if self._layout_body.count() == 0:
             return ""
-        return "\n".join(e["text"] for e in self._layout_elements() if e["kind"] in ("text", "table") and e["text"])
+        return "\n".join(self._layout_body.first.evaluate(_LAYOUT_TEXTS_JS))
 
     def layout_issues(self) -> list[str]:
         layout_container = self._layout_body
