@@ -1,0 +1,267 @@
+{
+  "document": "Regulatory Change Management.pdf",
+  "categories": [
+    {
+      "category": "Document Metadata & Methodology",
+      "facts": [
+        "Title: Pictet Group & the Revised Swiss AMLA",
+        "Subtitle: External Research Compendium (company profile, regulatory history, legal requirements, TOM/governance benchmarks)",
+        "Compiled 21 August 2026",
+        "Type: secondary/open-source research compendium; not an official Pictet or FINMA publication",
+        "Purpose: background source for engagement on AMLA impact, TOM, governance/controls, remediation/implementation roadmap",
+        "Bracketed source-number citation system keyed to Section 9 Source Index (56 sources)",
+        "[VERIFY] tagging convention for unconfirmed/single-source/conflicting claims, consolidated in Section 7",
+        "Correction: Pictet does not retain unlimited-liability Managing Partners since 1 Jan 2014 restructuring; mirrored same year at Lombard Odier"
+      ]
+    },
+    {
+      "category": "Pictet Group – Corporate Governance & Legal Structure",
+      "facts": [
+        "Pictet & Cie Group SCA (société en commandite par actions), top holding entity since 1 Jan 2014",
+        "Replaced prior unlimited partnership dating to 1805",
+        "7 Managing Partners / 43 Equity Partners (per 2024 Annual Report)",
+        "Partner status non-hereditary, ends at retirement; only 47 people held it across 220 years",
+        "Named Managing Partners: Marc Pictet (Senior Managing Partner), Laurent Ramsey, Sébastien Eisinger, Elif Aktuğ, François Pictet, Sven Holstenson, Raymond Sagayam",
+        "Renaud de Planta retired from partnership in 2024",
+        "Board of Managing Partners: top management, sets strategy/risk appetite/consolidated supervision",
+        "Group Executive Committee (GEC): implements strategy, monitors implementation, defines internal control framework; named members undisclosed",
+        "Supervisory Board: ≥3 members, elected annually by SCA AGM, excludes partners/employees, meets ≥4x/year, meets FINMA independence criteria",
+        "2024 Supervisory Board members: Shelby du Pasquier (Chairman), Hans Isler, Jacques de Saussure (until 31 Dec 2024), Nicolas Pictet, Daniel Wanner, Jürg Brun, Isabelle Romy, Susanne Haury von Siebenthal, Rémy Best",
+        "Risk & Compliance Committee (Supervisory Board sub-committee): Chair Hans Isler, 3 independent members",
+        "Audit Committee (Supervisory Board sub-committee): Chair Daniel Wanner, 3 independent members",
+        "Source citation: Pictet Group Annual Report 2024, pp.10-13",
+        "Risk committees named in Annual Report risk note (pp.37-42): Counterparty Risk Committee, Banking Risk Committee, Weekly Counterparty Committee, Group Market Risk Committee, Treasury Committee",
+        "Only explicit compliance-function reference: Group Corporate Communications works with Risks, Compliance and Legal Departments on reputational risk",
+        "No public disclosure of Group-level CCO, MLRO, or dedicated AML/financial-crime governance structure"
+      ]
+    },
+    {
+      "category": "Pictet Group – Business Lines, Entities & Locations",
+      "facts": [
+        "Four main business lines: Pictet Wealth Management, Pictet Asset Management, Pictet Alternative Advisors, Asset Services (custody/banking)",
+        "Pictet Technologies: Group IT-services arm, entities in Switzerland, Luxembourg, Portugal",
+        "Annual Report Note 7: full consolidated legal-entity structure",
+        "Named legal entities: Banque Pictet & Cie SA (Carouge), Banque Pictet & Cie (Europe) AG (Frankfurt), Pictet Overseas Inc. (Montreal), Pictet Bank & Trust Ltd (Nassau)",
+        "Pictet AM/Alternative Advisors presence: London, Luxembourg, Hong Kong, Tokyo, Singapore, Montreal, New York, Shanghai, Frankfurt, Madrid, Stockholm",
+        "Sept 2024: Bank Pictet & Cie (Asia) Ltd Singapore banking activity integrated into Banque Pictet & Cie SA as new Singapore branch (booking-centre consolidation)",
+        "Swiss footprint: Geneva, Zurich, Basel, Lausanne; legal domiciles Carouge and Cologny (Geneva canton)",
+        "Client base: private wealth-management clients + institutional investors"
+      ]
+    },
+    {
+      "category": "Pictet Group – Financial & Operational Metrics",
+      "facts": [
+        "AUM/custody CHF 757bn (+4.5% YoY), 31 Dec 2025",
+        "AUM/custody CHF 724bn (vs CHF 633bn end-2023), 31 Dec 2024",
+        "Net new money CHF 19bn (FY2025) / CHF 11bn (FY2024)",
+        "Employees ~5,500 globally (5,496 end-2024: 3,250 CH / 2,246 abroad)",
+        "31 offices across ~19-20 countries (2025)",
+        "Operating income CHF 3.21bn; operating result CHF 846m (+3.7%), FY2025",
+        "Consolidated profit CHF 667m FY2025",
+        "Total capital ratio 21.6% vs 12% FINMA requirement, FY2025",
+        "Total capital ratio/CET1 24.5%/24.2% FY2024",
+        "Liquidity coverage ratio (LCR) 191% (FY2025) / 212% (FY2024)",
+        "Credit rating (Banque Pictet & Cie SA) AA-/Aa2 Fitch/Moody's, FY2024"
+      ]
+    },
+    {
+      "category": "Peer Scale Comparison",
+      "facts": [
+        "UBS Global Wealth Management USD 4,753bn invested assets, 31 Dec 2025",
+        "Julius Baer Group CHF 521bn, FY2025",
+        "Lombard Odier CHF 223bn (all-time high), 2025",
+        "Union Bancaire Privée (UBP) CHF 184.5bn (+19.5%, incl SG Swiss/UK M&A), FY2025",
+        "EFG International >CHF 130bn [VERIFY low-confidence secondary source], ~2025",
+        "Pictet largest pure-play Swiss private-bank partnership by AUM; UBS ~order of magnitude larger"
+      ]
+    },
+    {
+      "category": "Pictet's Own AML/Financial-Crime Enforcement History",
+      "facts": [
+        "Three distinct dated AML/financial-crime actions across three jurisdictions within ~3-year window",
+        "No FINMA-specific public enforcement report against Pictet found",
+        "Petrobras/\"Lava Jato\" case: facts 2010-2013, conviction 17 Jun 2025, Swiss OAG (criminal)",
+        "Petrobras case finding: >CHF 4.1m corruptly-sourced funds via Brazilian public official's account, account/intermediary not classified high-risk, transaction-monitoring failures",
+        "Petrobras case outcome: Banque Pictet & Cie SA fined CHF 2m ($2.5m); ex-relationship manager 6-month suspended sentence + 2-year probation; OAG cited \"very good cooperation\"; no appeal",
+        "US tax-evasion facilitation: conduct 2008-2014, DPA 4 Dec 2023, US DOJ Tax Division/USAO-SDNY",
+        "Tax-evasion finding: hid >$5.6bn across 1,637 secret accounts, evaded ≈$50.6m US tax",
+        "Tax-evasion outcome: 3-year DPA, Pictet paid $122.9m total (disgorgement + IRS restitution + penalty), compliance tail runs into Dec 2026",
+        "FINRA case: Sept 2021-Feb 2025 conduct, fined 20 May 2026, against Pictet Overseas Inc. (Montreal broker-dealer subsidiary)",
+        "FINRA finding: ≈$300m/150m+ shares of low-priced securities routed >70% through affiliate omnibus account, inadequate manual surveillance, unprobed red flags on 20%+ daily-volume trades, weak correspondent-account due diligence, inaccurate trade reporting, unheeded 2021 AML warning",
+        "FINRA outcome: Pictet Overseas fined $610,000 (no admit/deny); co-respondent Blue Ocean ATS fined $550,000 separately",
+        "Senator Ron Wyden (Senate Finance Committee) opened follow-up investigation March 2024 into potential ongoing tax-evasion facilitation at Pictet",
+        "Cross-reference: Pictet's gaps mirror sector root causes — high-risk/PEP misclassification, weak transaction-monitoring calibration, insufficient action on red flags",
+        "[VERIFY] Robert Henderson as Pictet Asset Management CCO — unconfirmed secondary source",
+        "[VERIFY] Exact date of Rayson Tan CRO Asia appointment — unconfirmed secondary source"
+      ]
+    },
+    {
+      "category": "Revised Swiss AMLA (GwG) & TJPG – Package Overview",
+      "facts": [
+        "2025/2026 reform comprises two separate federal acts adopted together",
+        "Revised AMLA/GwG/LBA extends AML scope to non-financial \"advisors\"",
+        "New TJPG (Federal Act on Transparency of Legal Entities and Identification of Beneficial Owners), aka \"LETA\" in English commentary",
+        "\"Transparenzregistergesetz/TRG\" informal shorthand for same TJPG act (not a third bill)",
+        "Earlier separate partial GwG revision adopted 19 March 2021, in force 1 Jan 2023 — unrelated to advisor/register reform"
+      ]
+    },
+    {
+      "category": "Legislative & Regulatory Timeline (GwG/TJPG)",
+      "facts": [
+        "Federal Council dispatch (Botschaft) 22 May 2024 — proposed register + due-diligence duties for high-risk legal professions",
+        "Council of States amends draft Jun 2025 — narrower advisor definition, carve-outs, thresholds",
+        "National Council Legal Affairs Committee follows suit Jul 2025",
+        "Differenzbereinigung (reconciliation) Autumn session 2025",
+        "Final passage of both GwG revision & TJPG 26 Sep 2025 (Federal Assembly, both chambers)",
+        "Optional-referendum deadline expires 15 Jan 2026 — no challenge filed, no popular vote",
+        "Ordinance consultation (TJPV + revised GwV/AMLO) 15 Oct 2025 – 30 Jan 2026",
+        "Entry into force confirmed 1 Oct 2026, set by Federal Council 12 Jun 2026 after stakeholder lead-time request",
+        "Transparency-register technical pilot begins 16 Jun 2026, run by Federal Office of Justice",
+        "Existing-entity register deadlines staggered 1 month – 2 years from 1 Oct 2026 [VERIFY exact tiers]",
+        "FINMA AMLO-FINMA ordinance revision for banks: consultation 12 May–9 Jun 2026, effective 1 Jan 2027",
+        "Switzerland's 5th-round FATF mutual evaluation expected 2027/2028 — explicit driver of Oct 2026 timing",
+        "~3-month gap between GwG/TJPG entry into force (1 Oct 2026) and AMLO-FINMA bank ordinance (1 Jan 2027)"
+      ]
+    },
+    {
+      "category": "GwG Advisor/Gatekeeper Extension – Scope & Rules",
+      "facts": [
+        "Five trigger categories: real-estate transactions/encumbrances; providing domicile/seat >6 months; forming/managing non-operational legal entities; organising capital contributions/fundraising for such entities; company acquisitions/M&A via non-operational entities",
+        "Three cumulative qualifiers: professional/self-employed engagement; genuine connection to financial transaction/fund flow; focus on non-operational (shell/holding) entities",
+        "Lawyer/notary exemption within judicial/administrative/arbitration proceedings (legal professional privilege)",
+        "Narrower MROS-reporting trigger for lawyers/notaries outside exemption (only when executing transaction on client's behalf)",
+        "De-minimis exemption below CHF 5 million where funds route through regulated financial intermediary",
+        "Exclusions: family-law/inheritance/donation matters, personal-use residential purchases",
+        "In-scope advisors must join a FINMA-recognised SRO within two months of starting activity",
+        "SROs (not FINMA directly) supervise/discipline advisors; lawyer/notary inspections carried out by peers",
+        "Advisor extension not a direct bank obligation but changes bank counterparty landscape (structurers/trustees/fiduciaries now regulated)"
+      ]
+    },
+    {
+      "category": "Federal Beneficial-Ownership Register (TJPG) Details",
+      "facts": [
+        "Centralised, non-public register run by Federal Office of Justice, leveraging existing commercial-registry infrastructure",
+        "Covers Swiss private-law legal entities, foreign entities with Swiss nexus, Swiss-administered trusts",
+        "Beneficial-ownership threshold ≥25% of capital or voting rights, alone or by coordinated action",
+        "Access restricted to designated authorities, GwG-regulated financial intermediaries, SROs, AML supervisors — Parliament rejected general public access (unlike EU model)",
+        "Register expected to become primary/complementary CDD source; SBA's CDB 20 due-diligence agreement expected to be updated accordingly",
+        "SwissBanking (SBA/SBVg) Dec 2023 comment on TJPG draft: Art. 29 discrepancy-reporting duty should be limited to normal-course due-diligence findings; sought identical beneficial-ownership definition across TJPG/GwG",
+        "[VERIFY] whether SwissBanking's Art. 29 position was reflected in final enacted text"
+      ]
+    },
+    {
+      "category": "AMLO-FINMA Ordinance Changes for Banks",
+      "facts": [
+        "New Art. 9b — explicit binding duty to understand client ownership/control structure for any business type",
+        "Revised Art. 37 (correspondent banking) — counterparties must supply KYC/transaction detail on request",
+        "Art. 65(2) — beneficial-owner declarations required for individual client sub-accounts",
+        "Art. 10(3) repealed — removes prior reduced-documentation exemption for Liechtenstein transfers",
+        "New Art. 30 — embargo/sanctions-compliance organisational duty (relationship/principal/beneficiary screening, periodic risk analysis)",
+        "FINMA framing: Swiss banks \"should already be largely prepared\" for these incremental changes",
+        "Advisor extension framed as the more consequential burden shift, concentrated on non-bank gatekeepers"
+      ]
+    },
+    {
+      "category": "Penalties & FINMA Powers",
+      "facts": [
+        "Advisor reporting-duty breach: up to CHF 500,000 for intentional breach",
+        "Negligent-breach penalty figure inconsistent across sources: CHF 150,000 in one, unspecified \"lower\" in another [VERIFY]",
+        "Advisor due-diligence violations sanctioned administratively by the SRO (up to membership exclusion), not FINMA directly",
+        "Federal Department of Finance may waive prosecution in minor cases (e.g. workload-driven delays, technical errors)",
+        "FINMA's Dec 2023 \"lessons learned\" report on Credit Suisse collapse proposed new powers: Senior Managers Regime, direct fining power, publishing enforcement proceedings — none confirmed adopted in the AMLA/GwG package",
+        "[VERIFY] Precious-metals CHF 15,000 threshold and real-estate cash thresholds under revised GwG — single-source",
+        "[VERIFY] whether FINMA Circular 2016/7 (AML) is being amended/superseded alongside the AMLO-FINMA ordinance"
+      ]
+    },
+    {
+      "category": "FATF / International Context",
+      "facts": [
+        "Dec 2016 FATF mutual evaluation (4th round): found deficiencies, recommended extending KYC duties to non-financial gatekeepers",
+        "Switzerland entered enhanced follow-up, reporting Feb 2018, 3-year remediation expectation, 5-year effectiveness re-review",
+        "Oct 2023 follow-up report: technical-compliance improvements noted (Recommendations 10, 40) but gatekeeper-coverage gap (Recommendations 22/23) remained open",
+        "2026 GwG/TJPG package framed by Federal Council/FINMA as closing gaps ahead of 5th-round FATF evaluation (2027/2028)"
+      ]
+    },
+    {
+      "category": "FINMA Enforcement Precedents Against Other Swiss Banks",
+      "facts": [
+        "FINMA has no direct fining power over banks; toolkit: reprimands, business restrictions, profit disgorgement, mandatory independent audits/monitors, licence withdrawal",
+        "Fines typically come from parallel foreign-authority action (US DOJ/SEC/FCA) or, for individuals, the Swiss finance ministry",
+        "Credit Suisse Mozambique \"tuna bonds\": conduct 2013, concluded 19 Oct 2021; ~$1bn loans assessed for financial risk only; ~$8m suspicious payment unreported to MROS until 2019; independent 3rd-party remediation review, new escalation governance, temporary disclosure restriction",
+        "Credit Suisse Mozambique: parallel $475m DOJ/SEC/FCA settlement; individual Lara Warner fined CHF 100,000 by Swiss finance ministry",
+        "Julius Baer FIFA/PDVSA: 2009-early 2018, concluded 20 Feb 2020 (individual accountability 21 Jan 2021); \"systematic failings\" incl. incomplete KYC, CHF 70m PDVSA transaction unexamined, bonus system incentivised violations",
+        "Julius Baer measures: acquisition ban, independent auditor monitoring, new Board conduct/compliance committee, revised remuneration policy; 4 ex-senior managers' responsibilities clarified Jan 2021",
+        "Julius Baer case per cited coverage: ≈$36 million in bribes to soccer officials laundered",
+        "BSI SA 1MDB: concluded 24 May 2016; systematic failure to document/monitor elevated-risk transactions incl. $20m \"gift\"; inadequate oversight of Singapore subsidiary; licence withdrawn; CHF 95m profit disgorgement; EFG takeover conditioned on 12-month integration/dissolution; 2 individual proceedings",
+        "Falcon Private Bank 1MDB: 2012–summer 2015, concluded 11 Oct 2016; ~$3.8bn 1MDB-linked assets moved through accounts; CHF 2.5m disgorgement; 3-year ban on new foreign-PEP relationships; 2 individual proceedings; MAS also shut down Falcon Bank's Singapore operations",
+        "Coutts & Co (Switzerland) 1MDB: originating 2003 via Singapore branch, concluded 2 Feb 2017; ~$2.4bn 1MDB-related assets moved; CHF 6.5m profit disgorgement",
+        "Rothschild Bank AG (+ trust subsidiary) 1MDB: concluded 20 Jul 2018 (7th/last 1MDB proceeding); failed to clarify asset origin, delayed MROS reporting; audit agent appointed",
+        "Credit Suisse Greensill: concluded 28 Feb 2023; senior manager overrode risk manager's recommendation against a loan",
+        "Credit Suisse cumulative track record: 43 enforcement investigations since 2012, 9 reprimands, 16 criminal referrals, 11 completed bank proceedings + 3 individual proceedings",
+        "Credit Suisse Bulgarian money-laundering conviction 27 Jun 2022 (drug-money laundering case); appeal reversal covered 2024",
+        "UBS Aug 2026 $125m FinCEN penalty (US broker-dealer subsidiary, BSA violations, unmonitored FX wires); combined FinCEN/FINRA/CFTC penalties reported at $153m; independent-consultant review with partial-fine-waiver incentive"
+      ]
+    },
+    {
+      "category": "FINMA Recurring Root Causes & Current Supervisory Priorities",
+      "facts": [
+        "Root cause: incomplete/ambiguous KYC and source-of-wealth documentation (Julius Baer)",
+        "Root cause: weak enhanced due diligence on PEP/high-risk relationships despite early red flags (Rothschild; BSI)",
+        "Root cause: transaction monitoring not properly calibrated on/acted on (Julius Baer; BSI)",
+        "Root cause: slow or absent suspicious-activity reporting to MROS (Credit Suisse/Mozambique; Rothschild)",
+        "Root cause: unclear escalation/three-lines-of-defence accountability, senior management overriding risk functions (Credit Suisse/Greensill; Credit Suisse/Mozambique)",
+        "Root cause: remuneration/incentive structures rewarding risk-taking over compliance (Julius Baer)",
+        "Root cause: inadequate Group oversight of foreign subsidiaries/branches (BSI Singapore; Coutts Singapore branch)",
+        "2025-26 forward-looking finding: undefined/poorly operationalised risk tolerance — FINMA review of 30+ banks (spring 2023) found lack of explicit high-risk exclusions, over-reliance on EDD, failure to translate risk analysis into controls",
+        "FINMA Risk Monitor 2025 (17 Nov 2025): money laundering named one of nine principal \"high\" sector risks; rising expectations on transaction monitoring/KYC; calls for AML-framework reassessment given geopolitical tensions",
+        "FINMA Strategic Goals 2025–2028 (13 Nov 2024): one of four strategic goals commits to strengthened AML/CFT oversight across all institutions",
+        "FINMA Guidance 04/2026 (4 Jun 2026, following review of 30+ banks): requires explicit risk tolerance with binding exclusions, quantitative exposure indicators, risk-limit breaches to trigger corrective action, policy exceptions approved at Executive Board level, risk analysis as a strategic management tool",
+        "AMLO-FINMA ordinance revision effective 1 Jan 2027 driven by AMLA revision, residual FATF-flagged gaps, codification of existing supervisory practice"
+      ]
+    },
+    {
+      "category": "Three Lines of Defence / Governance Framework",
+      "facts": [
+        "FINMA Circular 2017/1 \"Corporate Governance – Banks\" (in force 1 Jul 2017): governance/internal-control/risk-management/internal-audit requirements, applied proportionally by size/complexity/risk",
+        "Standard 3-lines mapping: Board/Board Risk or Audit Committee (tone at the top)",
+        "Executive Board/Financial Crime Committee: risk-tolerance decisions, expected at Executive Board level per Guidance 04/2026",
+        "First line (front office): client onboarding due diligence, ongoing relationship monitoring by relationship managers",
+        "Second line (Compliance, incl. AML/CFT officer or MLRO): policy/standards, ongoing monitoring, review, escalation",
+        "Third line (Internal Audit): independent evaluation of design/operating effectiveness of AML/CFT controls",
+        "Explicitly stated: this is not a description of Pictet's actual internal structure, which is not public"
+      ]
+    },
+    {
+      "category": "Industry-Standard AML Remediation Program Benchmarks",
+      "facts": [
+        "General 5-phase remediation structure: gap assessment/gap register (description, root cause, risk rating, owner, target date); look-back review of historical files/transactions; target-state design (policies, risk appetite, org structure); technology/systems remediation (transaction-monitoring recalibration, KYC/CDD platform, watch-list management — most frequent historical failure point); governance redesign, training, independent validation, regulator-reporting cadence",
+        "HSBC 2012 US DPA ($1.921bn): 5-year DPA with independent compliance monitor and annual effectiveness assessments; near-total senior-management replacement; clawback of deferred bonuses; DPA expired Dec 2017 without prosecution",
+        "Danske Bank (Estonia, resolved with US/Danish authorities Dec 2022): \"Financial Crime Plan\" submitted to Danish FSA May 2020 (fell behind schedule); expanded AML/whistleblower training; risk/compliance metrics in Executive Leadership Team performance agreements; new central Regulatory Supervisory Management Unit at Group level",
+        "UBS Financial Services 2026 FinCEN case: independent-consultant review targeting specific risk corridors (border/cartel, narcotics, sanctioned jurisdictions); up to $15m of $125m fine waived on completion of recommendations",
+        "Common TOM building blocks across programs: dedicated senior AML/financial-crime governance body, named Chief AML/Financial Crime Officer, revised risk-appetite statements with explicit exclusions, remuneration-policy alignment to compliance conduct, independent audit/validation, structured regulator-liaison function"
+      ]
+    },
+    {
+      "category": "Consolidated Verification Flags (Section 7)",
+      "facts": [
+        "Pictet's current Managing Partner liability regime under the SCA structure — precise regime not quoted from a primary legal source",
+        "Named members of Pictet Group's Group Executive Committee (GEC) not disclosed in materials reviewed",
+        "A citable FINMA registry/licence entry for Pictet",
+        "Whether FINMA has ever issued a public enforcement finding against Pictet specifically — none located",
+        "Exact BBl citation for the 22 May 2024 Federal Council dispatch — admin.ch pages returned HTTP 403 to automated fetch",
+        "Whether domestic-PEP rules are altered by this 2025/2026 revision — unconfirmed, possibly conflated with the earlier 2021/2023 GwG revision",
+        "FINMA Circular 2017/1 corporate-governance requirements sourced to secondary legal commentary, not primary circular text",
+        "FINMA Risk Monitor 2025 detail sourced to press release/secondary commentary, primary PDF not directly parsed"
+      ]
+    }
+  ],
+  "not_required": [
+    "Repeated table column headers (e.g. \"Institution/matter | Period/concluded | FINMA finding | Measures\") recurring across page breaks",
+    "Bracketed inline source-number citations [n] — formatting/reference mechanism, not standalone facts",
+    "\"How to use this document\" methodology paragraph — meta-instructions about the compendium itself",
+    "Disclaimer line \"Not an official Pictet or FINMA publication\"",
+    "Section 8 Source Index — bibliography of 56 numbered URL citations (a reference list, not itself a substantive fact, though individual entries were mined above for facts)",
+    "Repeated boilerplate caveat that the document \"is not a Pictet-specific TOM/remediation plan since Pictet's actual internal framework is not public\" (recurs near-verbatim in Sections 1, 4, 5, 6)",
+    "Document section numbering/table-of-contents structure (1., 1.1, 1.2, 2., 3.1, etc.)"
+  ]
+}

@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA Control Panel</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Source+Sans+3:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+  :root {
+    --bg: #eef1f0; --canvas: #f6f8f7; --surface: #ffffff; --surface-2: #eef2f1;
+    --border: #d7dedc; --border-strong: #b9c4c1;
+    --text: #16211d; --text-muted: #52625c; --text-faint: #7c8d86;
+    --accent: #2f6f68; --accent-strong: #204d47; --accent-soft: #e2efec; --accent-soft-border: #bcdcd4;
+    --works: #1c7c4d; --works-soft: #e2f3e8; --partial: #a3650a; --partial-soft: #faedd9;
+    --broken: #b93a3a; --broken-soft: #fbe6e6; --not-tested: #626e76; --not-tested-soft: #e9edef;
+    --log-bg: #111816; --log-text: #d6e2dd;
+    --shadow: 0 1px 2px rgba(20, 30, 27, 0.04), 0 8px 24px -12px rgba(20, 30, 27, 0.18);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #101513; --canvas: #151b19; --surface: #1b2220; --surface-2: #202826;
+      --border: #2c3634; --border-strong: #3c4946;
+      --text: #e7ece9; --text-muted: #a4b3ac; --text-faint: #7c8d86;
+      --accent: #6fc2b6; --accent-strong: #9adbcf; --accent-soft: #1d2f2b; --accent-soft-border: #2f4a44;
+      --works: #5fd393; --works-soft: #163326; --partial: #f0ad4e; --partial-soft: #3a2c12;
+      --broken: #f2777a; --broken-soft: #3a1e1e; --not-tested: #9aa8a2; --not-tested-soft: #232b29;
+      --log-bg: #0b0f0e; --log-text: #cfdcd6;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #101513; --canvas: #151b19; --surface: #1b2220; --surface-2: #202826;
+    --border: #2c3634; --border-strong: #3c4946;
+    --text: #e7ece9; --text-muted: #a4b3ac; --text-faint: #7c8d86;
+    --accent: #6fc2b6; --accent-strong: #9adbcf; --accent-soft: #1d2f2b; --accent-soft-border: #2f4a44;
+    --works: #5fd393; --works-soft: #163326; --partial: #f0ad4e; --partial-soft: #3a2c12;
+    --broken: #f2777a; --broken-soft: #3a1e1e; --not-tested: #9aa8a2; --not-tested-soft: #232b29;
+    --log-bg: #0b0f0e; --log-text: #cfdcd6;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 "Source Sans 3", system-ui, -apple-system, sans-serif;
+  }
+  h1, h2, h3 { font-family: Archivo, system-ui, sans-serif; margin: 0; letter-spacing: -0.01em; }
+  h1 { font-size: 20px; font-weight: 800; }
+  h2 { font-size: 15px; font-weight: 700; }
+  code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12.5px; }
+  a { color: var(--accent); }
+  button { font: inherit; cursor: pointer; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 16px; padding: 12px 24px; flex-wrap: wrap;
+  }
+  .topbar .spacer { flex: 1; }
+  .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    border: 0; background: transparent; color: var(--text-muted); padding: 5px 14px; font-weight: 600;
+    border-right: 1px solid var(--border);
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+  .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .seg button.prod[aria-pressed="true"] { background: var(--broken); }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px;
+    font-size: 12.5px; font-weight: 600; white-space: nowrap; border: 1px solid transparent;
+  }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .s-queued, .s-pending { color: var(--not-tested); background: var(--not-tested-soft); }
+  .s-running { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-soft-border); }
+  .s-running::before { animation: pulse 1.2s ease-in-out infinite; }
+  .s-passed { color: var(--works); background: var(--works-soft); }
+  .s-failed, .s-interrupted { color: var(--broken); background: var(--broken-soft); }
+  .s-cancelled, .s-skipped { color: var(--partial); background: var(--partial-soft); }
+  .s-idle { color: var(--text-faint); background: var(--surface-2); }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+
+  main {
+    max-width: 1440px; margin: 0 auto; padding: 20px 24px 48px;
+    display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 20px; align-items: start;
+  }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+  .card-body { padding: 16px 18px; }
+  .stack { display: grid; gap: 20px; min-width: 0; }
+  .stack > *, main > * { min-width: 0; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 12px 0; border-bottom: 1px solid var(--border); }
+  .tabs button {
+    border: 0; background: transparent; color: var(--text-muted); padding: 8px 10px; font-weight: 600;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tabs button[aria-selected="true"] { color: var(--accent-strong); border-bottom-color: var(--accent); }
+  .panel { display: none; padding: 16px 18px 18px; }
+  .panel.active { display: block; }
+  .panel p.hint { margin: 0 0 14px; color: var(--text-muted); font-size: 14px; }
+
+  fieldset { border: 0; padding: 0; margin: 0 0 16px; }
+  legend, .sub-legend { font-weight: 600; font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+  .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px 12px; }
+  label.opt { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; padding: 3px 0; cursor: pointer; }
+  label.opt input { margin-top: 3px; accent-color: var(--accent); }
+  label.opt small { color: var(--text-faint); }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .linkbtn { border: 0; background: none; color: var(--accent); padding: 0; font-size: 13px; font-weight: 600; }
+  select {
+    width: 100%; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px;
+    background: var(--canvas); color: var(--text); font: inherit;
+  }
+  #manifest-select-note { margin-top: 6px; }
+  select:disabled { opacity: 0.5; cursor: not-allowed; }
+  textarea {
+    width: 100%; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px;
+    background: var(--canvas); color: var(--text); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    resize: vertical;
+  }
+  .account { padding: 14px 18px 4px; border-bottom: 1px solid var(--border); }
+  .account .row input { flex: 1 1 200px; min-width: 0; }
+  .account input {
+    padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px;
+    background: var(--canvas); color: var(--text); font: inherit;
+  }
+  .account .note { margin-top: 6px; }
+  input[type="number"] {
+    width: 80px; padding: 5px 8px; border: 1px solid var(--border-strong); border-radius: 6px;
+    background: var(--canvas); color: var(--text); font: inherit;
+  }
+  .btn {
+    border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+    padding: 7px 14px; border-radius: 8px; font-weight: 600;
+  }
+  .btn:hover { background: var(--surface-2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  .btn.primary:hover { background: var(--accent-strong); }
+  .btn.danger { color: var(--broken); border-color: var(--broken); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.small { padding: 3px 10px; font-size: 13px; }
+  .form-error { color: var(--broken); font-size: 13.5px; margin-top: 10px; min-height: 1em; }
+
+  .jobs { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow-y: auto; }
+  .jobs li { border-bottom: 1px solid var(--border); }
+  .jobs li:last-child { border-bottom: 0; }
+  .jobs button {
+    width: 100%; text-align: left; border: 0; background: transparent; color: var(--text);
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 18px;
+  }
+  .jobs button:hover { background: var(--surface-2); }
+  .jobs li.selected button { background: var(--accent-soft); }
+  .jobs .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jobs .meta { color: var(--text-faint); font-size: 13px; grid-column: 1 / -1; }
+  .empty { color: var(--text-faint); padding: 18px; text-align: center; font-size: 14px; }
+
+  .steps { list-style: none; margin: 0; padding: 0 18px 12px; display: grid; gap: 6px; }
+  .steps li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .steps .label { flex: 1; min-width: 0; }
+  .steps .when { color: var(--text-faint); font-size: 13px; }
+
+  .log {
+    margin: 0; background: var(--log-bg); color: var(--log-text); padding: 14px 16px; height: 460px; overflow: auto;
+    font: 12.5px/1.55 "IBM Plex Mono", ui-monospace, monospace; white-space: pre-wrap; word-break: break-word;
+    border-radius: 0 0 12px 12px;
+  }
+  .log .l-fail { color: #ff8f8f; }
+  .log .l-pass { color: #7ee2a8; }
+  .log .l-step { color: #8fd8cc; font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 18px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); font-weight: 600; background: var(--surface-2); }
+  tr:last-child td { border-bottom: 0; }
+  .table-wrap { overflow-x: auto; max-height: 300px; overflow-y: auto; }
+  .muted { color: var(--text-muted); }
+  .note { font-size: 13px; color: var(--text-faint); }
+  .banner {
+    display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+    padding: 10px 24px; background: var(--partial-soft); color: var(--text); border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .banner code { font-size: 12.5px; }
+
+  @media (max-width: 980px) {
+    main { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+    .topbar { padding: 12px 16px; }
+    .log { height: 360px; }
+    th, td { padding: 8px 12px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>QA Control Panel</h1>
+  <div class="seg" id="env-seg" role="group" aria-label="Environment"></div>
+  <div class="spacer"></div>
+  <span id="runner-status" class="pill s-idle">idle</span>
+</header>
+<div class="banner" id="panel-banner" role="status" hidden>
+  <span id="banner-text"></span>
+  <button class="btn small" id="banner-action" type="button"></button>
+</div>
+
+<main>
+  <section class="card" aria-labelledby="run-title">
+    <div class="card-head"><h2 id="run-title">New run</h2><span class="note" id="env-note"></span></div>
+    <fieldset class="account">
+      <legend>Account</legend>
+      <div class="row">
+        <input type="email" id="account-email" placeholder="Email" aria-label="Account email" autocomplete="off" spellcheck="false">
+        <input type="password" id="account-password" placeholder="Password" aria-label="Account password" autocomplete="new-password">
+      </div>
+      <div class="note" id="account-note">Leave both blank to use the account from the env file. The password is only kept in memory until the job finishes.</div>
+    </fieldset>
+    <div class="tabs" role="tablist" id="tabs"></div>
+
+    <form class="panel" data-kind="full" data-tab="Full run">
+      <p class="hint">Starts the deliverables and the custom-workflow deliverables, optionally runs the chat regression while they generate, then optionally waits and builds the report.</p>
+      <div data-slot="generation"></div>
+      <fieldset>
+        <legend>Custom workflows</legend>
+        <label class="opt"><input type="checkbox" name="include_custom_workflow" checked> <span>Also create custom-workflow deliverables <small>(same runner as above; saved structures are created first if the account lacks them)</small></span></label>
+        <div data-custom-picker data-slot="custom_workflow"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Chat regression</legend>
+        <label class="opt"><input type="checkbox" name="include_chat" checked> Run the chat tests while deliverables generate</label>
+      </fieldset>
+      <fieldset>
+        <legend>Report</legend>
+        <label class="opt"><input type="checkbox" name="include_collect" checked> <span>Build the report after the deliverables finish <small>(off: build it later from the Report tab)</small></span></label>
+      </fieldset>
+      <div data-collect-options>
+        <fieldset>
+          <legend>Wait before collecting</legend>
+          <div class="row"><input type="number" name="wait_minutes" min="0" max="180" value="30"> <span class="muted">minutes after the deliverables start</span></div>
+        </fieldset>
+        <div data-slot="report"></div>
+      </div>
+      <button class="btn primary" type="submit">Queue full run</button>
+      <div class="form-error" role="alert"></div>
+    </form>
+
+    <form class="panel" data-kind="generate" data-tab="Deliverables">
+      <p class="hint">Creates a project per type and starts generation. Results land in the manifest for the report step.</p>
+      <div data-slot="generation"></div>
+      <button class="btn primary" type="submit">Queue generation</button>
+      <div class="form-error" role="alert"></div>
+    </form>
+
+    <form class="panel" data-kind="custom_workflow" data-tab="Custom workflow">
+      <p class="hint">Picks catalog agents (ad-hoc, or a saved structure that is created first if the account lacks it, otherwise used as is), answers the framing questions with the suggested options and starts generation. Roughly 1.5 min per case via API, 3-4 via UI; the started deliverables go into the manifest, so the next report covers them.</p>
+      <div data-slot="custom_workflow"></div>
+      <fieldset>
+        <legend>Runner</legend>
+        <label class="opt"><input type="radio" name="runner" value="api" checked> API <small>fast, no browser clicks</small></label>
+        <label class="opt"><input type="radio" name="runner" value="ui"> UI <small>drives the catalog flow</small></label>
+        <label class="opt" data-ui-only><input type="checkbox" name="headed"> Show the browser (UI runner)</label>
+      </fieldset>
+      <button class="btn primary" type="submit">Queue custom workflow</button>
+      <div class="form-error" role="alert"></div>
+    </form>
+
+    <form class="panel" data-kind="chat" data-tab="Chat">
+      <p class="hint">Runs the chat tests, then collects their results so the next report includes them.</p>
+      <div data-slot="chat"></div>
+      <button class="btn primary" type="submit">Queue chat regression</button>
+      <div class="form-error" role="alert"></div>
+    </form>
+
+    <form class="panel" data-kind="collect" data-tab="Report">
+      <p class="hint">Reopens every started deliverable in the chosen manifest, runs the checks and builds <code>test-overview-&lt;date&gt;-&lt;env&gt;.html</code>.</p>
+      <fieldset>
+        <legend>Manifest</legend>
+        <select name="manifest" id="manifest-select" aria-label="Manifest to collect"></select>
+        <div class="note" id="manifest-select-note"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Or deliverable URLs</legend>
+        <textarea name="deliverable_urls" rows="3" spellcheck="false" aria-label="Deliverable URLs, one per line" placeholder="https://dev-app.cignoai.com/deliverable/…"></textarea>
+        <div class="note">One per line. When filled, the report covers only these deliverables and the manifest above is ignored. They must be on the selected environment and visible to the account above.</div>
+      </fieldset>
+      <div data-slot="report"></div>
+      <button class="btn primary" type="submit">Queue report build</button>
+      <div class="form-error" role="alert"></div>
+    </form>
+
+    <form class="panel" data-kind="cleanup" data-tab="Cleanup">
+      <p class="hint">Delete old test data from the account. Dry run lists what would go without deleting anything.</p>
+      <fieldset>
+        <legend>Delete</legend>
+        <div class="checks" data-slot="cleanup"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Older than</legend>
+        <div class="row"><input type="number" name="days" min="0" max="365" value="2"> <span class="muted" id="days-note">days</span></div>
+      </fieldset>
+      <fieldset>
+        <label class="opt"><input type="checkbox" name="dry_run" checked> Dry run</label>
+      </fieldset>
+      <div class="row">
+        <button class="btn primary" type="submit">Queue cleanup</button>
+        <button class="btn" type="button" id="commit-history">Commit reviewed QA history</button>
+      </div>
+      <div class="form-error" role="alert"></div>
+    </form>
+  </section>
+
+  <div class="stack">
+    <section class="card" aria-labelledby="jobs-title">
+      <div class="card-head"><h2 id="jobs-title">Jobs</h2><span class="note">one at a time, in order</span></div>
+      <ul class="jobs" id="jobs"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="log-title" id="job-detail">
+      <div class="card-head">
+        <h2 id="log-title">Log</h2>
+        <div class="row">
+          <label class="opt"><input type="checkbox" id="follow" checked> Follow</label>
+          <button class="btn small" id="skip-wait" hidden>Skip wait</button>
+          <button class="btn small danger" id="cancel-job" hidden>Cancel</button>
+        </div>
+      </div>
+      <ul class="steps" id="steps"></ul>
+      <pre class="log" id="log">Select a job to see its output.</pre>
+    </section>
+
+  <section class="card" aria-labelledby="reports-title">
+    <div class="card-head"><h2 id="reports-title">Reports</h2><a id="allure-link" href="/allure" target="_blank" rel="noopener" hidden>Allure report ↗</a></div>
+    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Env</th><th>Built</th><th></th></tr></thead><tbody id="reports"></tbody></table></div>
+  </section>
+  <section class="card" aria-labelledby="manifest-title">
+    <div class="card-head"><h2 id="manifest-title">Deliverable manifest</h2><span class="note" id="manifest-note"></span></div>
+    <div class="table-wrap"><table><thead><tr><th>Type</th><th>Status</th><th>Runner</th><th>Deliverable</th></tr></thead><tbody id="manifest"></tbody></table></div>
+  </section>
+  </div>
+
+</main>
+
+<script>
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const store = {
+  get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch {} },
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+let config = null;
+let env = store.get("cp-env", "dev");
+let selectedJob = store.get("cp-job", null);
+let jobs = [];
+let logOffset = 0;
+let logJob = null;
+let logGen = 0;            // bumped on every job switch — a response for an older view is dropped
+let logPlaceholder = false; // #log holds a "waiting…" line, not output
+let logDone = false;       // the selected job finished and its whole log has been read
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { "Content-Type": "application/json", "X-Control-Panel": "1", ...(options.headers || {}) },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
+  return data;
+}
+
+function fmtTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const today = new Date().toDateString() === d.toDateString();
+  return today ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+               : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+function fmtDuration(startIso, endIso) {
+  if (!startIso) return "";
+  const secs = Math.max(0, Math.round(((endIso ? new Date(endIso) : new Date()) - new Date(startIso)) / 1000));
+  const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
+  return h ? `${h}h ${m}m` : m ? `${m}m ${String(s).padStart(2, "0")}s` : `${s}s`;
+}
+
+// ---------------------------------------------------------------- forms
+function checkboxes(name, items, { checked = () => true } = {}) {
+  return items.map((it) => `<label class="opt"><input type="checkbox" name="${name}" value="${esc(it.value)}" ${checked(it) ? "checked" : ""}> <span>${esc(it.label)}${it.note ? ` <small>${esc(it.note)}</small>` : ""}</span></label>`).join("");
+}
+function allNone(name) {
+  return `<button type="button" class="linkbtn" data-all="${name}">All</button> · <button type="button" class="linkbtn" data-none="${name}">None</button>`;
+}
+
+function renderSlots() {
+  const types = config.deliverable_types.map((t) => ({ value: t.slug, label: t.label, note: t.requires_document ? "+ PDF" : "" }));
+  const generation = `
+    <fieldset>
+      <legend>Runner</legend>
+      <label class="opt"><input type="radio" name="runner" value="api" checked> API <small>fast, no browser clicks</small></label>
+      <label class="opt"><input type="radio" name="runner" value="ui"> UI <small>drives the build wizard</small></label>
+      <label class="opt" data-ui-only><input type="checkbox" name="headed"> Show the browser (UI runner)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Deliverable types · ${allNone("types")}</legend>
+      <div class="checks">${checkboxes("types", types)}</div>
+    </fieldset>`;
+  const report = `
+    <fieldset>
+      <legend>Report options</legend>
+      <label class="opt"><input type="checkbox" name="dry_run"> Dry run <small>don't stage history</small></label>
+      <label class="opt"><input type="checkbox" name="strict_content_layout"> Strict Content/Layout match</label>
+      <label class="opt"><input type="checkbox" name="skip_jira"> Skip Jira bugs fetch <small>leaves the Jira section empty</small></label>
+      <label class="opt"><input type="checkbox" name="appendix_only"> Appendix only <small>just the screenshot evidence; never stages history</small></label>
+    </fieldset>
+    <fieldset>
+      <legend>Checks · ${allNone("checks")}</legend>
+      <div class="checks">${checkboxes("checks", config.checks.map((c) => ({ value: c.key, label: c.label, note: c.default ? "" : "opt-in", on: c.default })), { checked: (c) => c.on })}</div>
+    </fieldset>`;
+  const chatHead = `Chat tests · ${allNone("chat_tests")}`;
+  const chatChecks = `<div class="checks">${checkboxes("chat_tests", config.chat_tests.map((t) => ({ value: t.name, label: t.label })))}</div>`;
+  const chat = `<fieldset><legend>${chatHead}</legend>${chatChecks}</fieldset>`;
+  $$('[data-slot="generation"]').forEach((el) => (el.innerHTML = generation));
+  $$('[data-slot="report"]').forEach((el) => (el.innerHTML = report));
+  $$('[data-slot="chat"]').forEach((el) => (el.innerHTML = chat));
+  $$('[data-slot="custom_workflow"]').forEach((el) => (el.innerHTML = `<fieldset><legend>Cases · ${allNone("cases")}</legend>${checkboxes("cases", config.custom_workflow_cases.map((c) => ({ value: c.key, label: c.label })), { checked: (c) => c.value !== "adhoc" })}</fieldset>`));
+  $$('[data-slot="cleanup"]').forEach((el) => (el.innerHTML = checkboxes("targets", config.cleanup_targets.map((t) => ({ value: t.key, label: t.label })))));
+
+  // the full run reuses the chat test picker when chat is included
+  const fullChat = $('form[data-kind="full"] [name="include_chat"]').closest("fieldset");
+  fullChat.insertAdjacentHTML("beforeend", `<div data-chat-picker style="margin-top:8px"><div class="sub-legend">${chatHead}</div>${chatChecks}</div>`);
+
+  $$("form.panel").forEach((form) => {
+    form.addEventListener("click", (e) => {
+      const all = e.target.dataset.all, none = e.target.dataset.none;
+      if (all || none) $$(`[name="${all || none}"]`, form).forEach((cb) => (cb.checked = !!all));
+    });
+    form.addEventListener("change", () => syncForm(form));
+    form.addEventListener("input", (e) => e.target.matches("textarea") && syncForm(form));
+    form.addEventListener("submit", (e) => { e.preventDefault(); submitForm(form); });
+    syncForm(form);
+  });
+}
+
+function syncForm(form) {
+  const days = $('[name="days"]', form);
+  if (days) $("#days-note", form).textContent = Number(days.value) === 0 ? "days — 0 = everything, including today's" : "days";
+  const runner = $('[name="runner"]:checked', form);
+  const headed = $("[data-ui-only]", form);
+  if (headed) headed.hidden = runner?.value !== "ui";
+  const include = $('[name="include_chat"]', form);
+  const picker = $("[data-chat-picker]", form);
+  if (include && picker) picker.hidden = !include.checked;
+  const includeCustom = $('[name="include_custom_workflow"]', form);
+  const customPicker = $("[data-custom-picker]", form);
+  if (includeCustom && customPicker) customPicker.hidden = !includeCustom.checked;
+  const collect = $('[name="include_collect"]', form);
+  const collectOptions = $("[data-collect-options]", form);
+  if (collect && collectOptions) collectOptions.hidden = !collect.checked;
+  const urls = $('[name="deliverable_urls"]', form);
+  const manifestSelect = $('[name="manifest"]', form);
+  if (urls && manifestSelect) {
+    // URLs replace the manifest, so they're enough to build a report even with no manifest on disk
+    const hasUrls = !!urls.value.trim();
+    manifestSelect.disabled = hasUrls || !manifests.length;
+    $('button[type="submit"]', form).disabled = !hasUrls && !manifests.length;
+  }
+  const submit = $('button[type="submit"]', form);
+  if (collect && submit) submit.textContent = collect.checked ? "Queue full run" : "Queue run without report";
+}
+
+function formOptions(form) {
+  const options = {};
+  const lists = new Set($$('input[type="checkbox"]', form).filter((cb) => cb.value !== "on").map((cb) => cb.name));
+  for (const name of lists) options[name] = $$(`[name="${name}"]:checked`, form).map((cb) => cb.value);
+  for (const cb of $$('input[type="checkbox"]', form).filter((cb) => cb.value === "on")) options[cb.name] = cb.checked;
+  for (const radio of $$('input[type="radio"]:checked', form)) options[radio.name] = radio.value;
+  for (const num of $$('input[type="number"]', form)) options[num.name] = Number(num.value);
+  for (const sel of $$("select", form)) options[sel.name] = sel.value;
+  for (const area of $$("textarea", form)) {
+    const lines = area.value.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (lines.length) options[area.name] = lines;
+  }
+  return options;
+}
+
+async function submitForm(form, kindOverride) {
+  const kind = kindOverride || form.dataset.kind;
+  const errorBox = $(".form-error", form);
+  errorBox.textContent = "";
+  const options = kindOverride ? {} : formOptions(form);
+  if (env === "prod" && !confirm(`Run "${kind}" against PROD?`)) return;
+  if (kind === "cleanup" && !options.dry_run) {
+    const what = options.targets.map((t) => t.replace("_", " ")).join(", ");
+    const question = options.days === 0
+      ? `Permanently delete ALL ${what} on ${env}, including today's?\n\nThis isn't limited to QA Automation items, and deleting projects also deletes their deliverables — including any run that's still generating.`
+      : `Permanently delete ${what} older than ${options.days} day(s) on ${env}?`;
+    if (!confirm(question)) return;
+  }
+  try {
+    const account = { email: $("#account-email").value.trim(), password: $("#account-password").value };
+    const job = await api("/api/jobs", { method: "POST", body: JSON.stringify({ kind, env, options, account }) });
+    selectJob(job.id);
+    await refreshJobs();
+  } catch (err) {
+    errorBox.textContent = err.message;
+  }
+}
+
+function renderTabs() {
+  const forms = $$("form.panel");
+  const active = store.get("cp-tab", forms[0].dataset.kind);
+  $("#tabs").innerHTML = forms.map((f) => `<button role="tab" data-kind="${f.dataset.kind}" aria-selected="${f.dataset.kind === active}">${f.dataset.tab}</button>`).join("");
+  const show = (kind) => {
+    forms.forEach((f) => f.classList.toggle("active", f.dataset.kind === kind));
+    $$("#tabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.kind === kind));
+    store.set("cp-tab", kind);
+  };
+  $("#tabs").addEventListener("click", (e) => e.target.dataset.kind && show(e.target.dataset.kind));
+  show(forms.some((f) => f.dataset.kind === active) ? active : forms[0].dataset.kind);
+}
+
+function renderEnvs() {
+  $("#env-seg").innerHTML = config.envs.map((e) =>
+    `<button class="${e.name}" data-env="${e.name}" aria-pressed="${e.name === env}" ${e.available ? "" : "disabled title='No .env file (or ENV_SECRET_KEY) for this environment'"}>${e.name}</button>`).join("");
+  $("#env-seg").onclick = (e) => {
+    if (!e.target.dataset.env) return;
+    env = e.target.dataset.env;
+    store.set("cp-env", env);
+    renderEnvs();
+    refreshManifest();
+    refreshReports();
+  };
+  $("#env-note").textContent = `runs against ${env}`;
+}
+
+// ---------------------------------------------------------------- jobs + log
+function selectJob(id) {
+  selectedJob = id;
+  store.set("cp-job", id);
+  if (logJob !== id) { logJob = id; logOffset = 0; logGen++; logDone = false; logPlaceholder = false; $("#log").innerHTML = ""; }
+  renderJobs();
+  refreshLog();
+}
+
+function renderJobs() {
+  const running = jobs.find((j) => j.status === "running");
+  const queued = jobs.filter((j) => j.status === "queued").length;
+  const pill = $("#runner-status");
+  pill.className = `pill ${running ? "s-running" : "s-idle"}`;
+  pill.textContent = running ? `running: ${running.title} (${running.env})${queued ? ` · ${queued} queued` : ""}` : queued ? `${queued} queued` : "idle";
+
+  const list = $("#jobs");
+  const listHtml = !jobs.length ? `<li class="empty">No jobs yet — queue one on the left.</li>` : jobs.map((j) => `
+      <li class="${j.id === selectedJob ? "selected" : ""}">
+        <button data-job="${esc(j.id)}">
+          <span class="title">${esc(j.title)} <span class="muted">· ${esc(j.env)}${j.account_email ? ` · ${esc(j.account_email)}` : ""}</span></span>
+          <span class="pill s-${esc(j.status)}">${esc(j.status)}</span>
+          <span class="meta">${fmtTime(j.created_at)}${j.started_at ? ` · ${fmtDuration(j.started_at, j.finished_at)}` : ""}${j.status === "running" && j.current_step != null ? ` · ${esc(j.steps[j.current_step].label)}` : ""}</span>
+        </button>
+      </li>`).join("");
+  // only on change: a rebuild between a click's mousedown and mouseup loses the click
+  if (list.innerHTML !== listHtml) list.innerHTML = listHtml;
+
+  const job = jobs.find((j) => j.id === selectedJob);
+  $("#log-title").textContent = job ? `${job.title} · ${job.env}` : "Log";
+  $("#cancel-job").hidden = !job || !["queued", "running"].includes(job.status);
+  const step = job && job.status === "running" && job.current_step != null ? job.steps[job.current_step] : null;
+  $("#skip-wait").hidden = !(step && !step.argv);
+  $("#steps").innerHTML = job ? job.steps.map((s) => {
+    let when = s.started_at ? fmtDuration(s.started_at, s.finished_at) : "";
+    if (s.status === "running" && !s.argv && s.wait_until) {
+      const left = Math.max(0, Math.round(s.wait_until - Date.now() / 1000));
+      when = `${Math.floor(left / 60)}m ${String(left % 60).padStart(2, "0")}s left`;
+    }
+    return `<li><span class="pill s-${esc(s.status)}">${esc(s.status)}</span><span class="label">${esc(s.label)}</span><span class="when">${when}${s.exit_code != null && s.exit_code !== 0 ? ` · exit ${esc(s.exit_code)}` : ""}</span></li>`;
+  }).join("") : "";
+}
+
+function colorize(text) {
+  return esc(text).split("\n").map((line) => {
+    if (/^=====/.test(line)) return `<span class="l-step">${line}</span>`;
+    if (/(FAILED|ERROR|Traceback|AssertionError|exit code [1-9])/.test(line)) return `<span class="l-fail">${line}</span>`;
+    if (/(PASSED|finished: passed|exit code 0)/.test(line)) return `<span class="l-pass">${line}</span>`;
+    return line;
+  }).join("\n");
+}
+
+let logBusy = false;
+async function refreshLog() {
+  if (!selectedJob || logBusy || logDone) return;
+  logBusy = true;
+  try {
+    const id = selectedJob, gen = logGen;
+    const data = await api(`/api/jobs/${encodeURIComponent(id)}/log?offset=${logOffset}`);
+    if (gen !== logGen) return; // the user switched jobs (or away and back) while this was in flight
+    const pre = $("#log");
+    if (data.text) {
+      if (logPlaceholder) { pre.textContent = ""; logPlaceholder = false; }
+      pre.insertAdjacentHTML("beforeend", colorize(data.text));
+      if ($("#follow").checked) pre.scrollTop = pre.scrollHeight;
+    } else if (!logOffset && !pre.textContent) {
+      pre.textContent = data.status === "queued" ? "Waiting for the jobs ahead of this one…" : "(no output yet)";
+      logPlaceholder = true;
+    }
+    logOffset = data.offset;
+    logDone = !["queued", "running"].includes(data.status) && data.offset >= data.size;
+    if (data.offset < data.size) setTimeout(refreshLog, 50); // more than one chunk waiting
+  } catch {
+  } finally {
+    logBusy = false;
+  }
+}
+
+// ---------------------------------------------------------------- restart banner
+let loadedPageVersion = null;
+let restarting = false;
+
+function renderBanner(panel) {
+  if (restarting || !panel) return;
+  loadedPageVersion ??= panel.page_version;
+  const banner = $("#panel-banner"), text = $("#banner-text"), action = $("#banner-action");
+  if (panel.changed.length) {
+    const files = panel.changed.map((f) => `<code>${esc(f)}</code>`).join(", ");
+    text.innerHTML = `The panel's code changed since it started (${files}) — new jobs still run the old version.` +
+      (panel.busy ? " Restart once the current job finishes." : "");
+    action.textContent = "Restart panel";
+    action.dataset.action = "restart";
+    action.disabled = panel.busy;
+    banner.hidden = false;
+  } else if (panel.page_version !== loadedPageVersion) {
+    text.textContent = "The panel page was updated.";
+    action.textContent = "Reload page";
+    action.dataset.action = "reload";
+    action.disabled = false;
+    banner.hidden = false;
+  } else {
+    banner.hidden = true;
+  }
+}
+
+$("#banner-action").addEventListener("click", async (e) => {
+  if (e.target.dataset.action === "reload") return location.reload();
+  try {
+    await api("/api/restart", { method: "POST" });
+  } catch (err) {
+    return alert(err.message);
+  }
+  restarting = true;
+  $("#banner-text").textContent = "Restarting the panel…";
+  e.target.disabled = true;
+  const deadline = Date.now() + 30000;
+  await new Promise((r) => setTimeout(r, 800));
+  while (Date.now() < deadline) {
+    try {
+      await api("/api/config");
+      return location.reload();
+    } catch {
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  $("#banner-text").textContent = "The panel didn't come back — check the terminal it runs in.";
+});
+
+let jobsBusy = false;
+async function refreshJobs() {
+  if (jobsBusy) return;
+  jobsBusy = true;
+  try {
+    const data = await api("/api/jobs");
+    jobs = data.jobs;
+    renderBanner(data.panel);
+    if (jobs.length && !jobs.some((j) => j.id === selectedJob)) selectJob(jobs[0].id);
+    else renderJobs();
+  } catch {
+  } finally {
+    jobsBusy = false;
+  }
+}
+
+$("#jobs").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-job]");
+  if (btn) selectJob(btn.dataset.job);
+});
+$("#cancel-job").addEventListener("click", async () => {
+  if (selectedJob && confirm("Cancel this job? A running step is stopped.")) {
+    await api(`/api/jobs/${encodeURIComponent(selectedJob)}/cancel`, { method: "POST" }).catch((err) => alert(err.message));
+    refreshJobs();
+  }
+});
+$("#skip-wait").addEventListener("click", async () => {
+  await api(`/api/jobs/${encodeURIComponent(selectedJob)}/skip-wait`, { method: "POST" }).catch((err) => alert(err.message));
+  refreshJobs();
+});
+$("#commit-history").addEventListener("click", () => {
+  if (confirm(`Promote the reviewed qa-report-pending-history into qa-report-history for ${env}?`)) submitForm($('form[data-kind="cleanup"]'), "commit_history");
+});
+
+// ---------------------------------------------------------------- reports + manifest
+async function refreshReports() {
+  const forEnv = env; // a response for an env the user has switched away from is dropped
+  try {
+    const data = await api("/api/reports");
+    if (forEnv !== env) return;
+    $("#allure-link").hidden = !data.allure;
+    const rows = data.reports;
+    $("#reports").innerHTML = rows.length ? rows.map((r) => `
+      <tr${r.env === env ? "" : ' class="muted"'}>
+        <td>${esc(r.date)}</td><td>${esc(r.env)}</td><td>${fmtTime(r.modified_at)}</td>
+        <td><a href="/reports/${encodeURIComponent(r.name)}" target="_blank" rel="noopener">Open ↗</a></td>
+      </tr>`).join("") : `<tr><td colspan="4" class="empty">No reports yet.</td></tr>`;
+  } catch {}
+}
+
+// the Report tab's manifest picker also drives the manifest table, so you see what you're about to collect
+let manifests = [];
+const selectedManifest = {};  // per env
+
+function manifestLabel(m) {
+  const when = m.source === "pending" ? `pending · ${fmtTime(m.generated_at)}` : `archived ${m.name.replace(".json", "").replace("T", " ").replace(/-(\d\d)-(\d\d)$/, ":$1:$2")} UTC`;
+  return `${when} — ${m.cases} deliverable${m.cases === 1 ? "" : "s"}`;
+}
+
+async function refreshManifestList() {
+  const forEnv = env;
+  try {
+    const listed = (await api(`/api/manifests?env=${forEnv}`)).manifests;
+    if (forEnv !== env) return false;
+    manifests = listed;
+  } catch { return false; }
+  const select = $("#manifest-select");
+  const current = selectedManifest[env];
+  const chosen = manifests.some((m) => m.name === current) ? current : manifests[0]?.name;
+  selectedManifest[env] = chosen;
+  select.innerHTML = manifests.length
+    ? manifests.map((m) => `<option value="${esc(m.name)}" ${m.name === chosen ? "selected" : ""}>${esc(manifestLabel(m))}</option>`).join("")
+    : `<option value="">No manifests for ${esc(env)}</option>`;
+  const m = manifests.find((x) => x.name === chosen);
+  $("#manifest-select-note").textContent = !m ? "Start some deliverables first — their manifest shows up here."
+    : m.source === "pending" ? `${m.started} to collect. The collector archives it as it reads it.`
+    : `${m.started} to collect again: ${m.types.join(", ")}. Read in place; the archive is left as is.`;
+  syncForm($('form[data-kind="collect"]'));
+  return true;
+}
+
+async function refreshManifest() {
+  if (!(await refreshManifestList())) return;
+  const forEnv = env, name = selectedManifest[env];
+  try {
+    const data = await api(`/api/manifest?env=${forEnv}${name ? `&name=${encodeURIComponent(name)}` : ""}`);
+    if (forEnv !== env) return;
+    $("#manifest-note").textContent = !data.source ? `none for ${env}` :
+      data.source === "pending" ? `pending · waiting for the report step` : `archived · ${data.file.replace(".json", "")}`;
+    const statusClass = (s) => ({ started: "running", completed: "passed", failed: "failed", still_generating: "cancelled" })[s] || "pending";
+    $("#manifest").innerHTML = data.cases.length ? data.cases.map((c) => `
+      <tr>
+        <td>${esc(c.type_label)}</td>
+        <td><span class="pill s-${statusClass(c.status)}">${esc(c.status)}</span>${c.error ? `<div class="note">${esc(c.error.slice(0, 160))}</div>` : ""}</td>
+        <td>${esc(c.runner || "ui")}</td>
+        <td>${/^https?:\/\//.test(c.deliverable_url || "") ? `<a href="${esc(c.deliverable_url)}" target="_blank" rel="noopener">${esc(c.deliverable_url.split("/").pop())} ↗</a>` : "—"}</td>
+      </tr>`).join("") : `<tr><td colspan="4" class="empty">No deliverables recorded for ${esc(env)}.</td></tr>`;
+  } catch {}
+}
+
+$("#manifest-select").addEventListener("change", (e) => {
+  selectedManifest[env] = e.target.value;
+  refreshManifest();
+});
+
+// ---------------------------------------------------------------- boot
+(async () => {
+  config = await api("/api/config");
+  if (!config.envs.some((e) => e.name === env && e.available)) env = (config.envs.find((e) => e.available) || config.envs[0]).name;
+  renderEnvs();
+  // the email is remembered per browser; the password never is
+  const email = $("#account-email");
+  email.value = store.get("cp-account-email", "");
+  email.addEventListener("change", () => store.set("cp-account-email", email.value.trim()));
+  renderSlots();
+  renderTabs();
+  await refreshJobs();
+  if (selectedJob) selectJob(selectedJob);
+  refreshReports();
+  refreshManifest();
+  setInterval(() => { refreshJobs(); refreshLog(); }, 2000);
+  setInterval(() => { refreshReports(); refreshManifest(); }, 15000);
+})();
+</script>
+</body>
+</html>

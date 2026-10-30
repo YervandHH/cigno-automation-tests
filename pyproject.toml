@@ -1,0 +1,62 @@
+[project]
+name = "cigno-automation-tests"
+version = "0.1.0"
+description = "Playwright + pytest UI automation for staging-app.cignoai.com"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "allure-pytest>=2.16.0",
+    "cryptography>=50.0.1",
+    "lingua-language-detector>=2.2.0",
+    "pillow>=12.3.0",
+    "playwright>=1.62.0",
+    "pypdf>=6.18.0",
+    "pytest>=9.1.1",
+    "pytest-playwright>=0.9.0",
+    "python-dotenv>=1.2.3",
+    "requests>=2.34.2",
+    "ruff>=0.16.6",
+]
+
+[tool.pytest.ini_options]
+addopts = "-ra --tb=short --alluredir=allure-results --clean-alluredir"
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "smoke: fast critical-path checks",
+    "regression: broader coverage, not run on every commit",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes (unused imports/names, undefined names, etc.)
+    "I",    # isort (import sorting/grouping)
+    "UP",   # pyupgrade (modern syntax for the pinned Python version)
+    "B",    # flake8-bugbear (common correctness footguns, e.g. mutable default args)
+    "C4",   # flake8-comprehensions (simpler/faster comprehensions)
+    "SIM",  # flake8-simplify (simpler equivalents of common patterns)
+    "RET",  # flake8-return (redundant/inconsistent return statements)
+    "PIE",  # misc lint rules (unnecessary code, e.g. duplicate class fields)
+    "A",    # flake8-builtins (don't shadow builtins like `id`/`type`/`list`)
+    "RUF",  # ruff-specific rules
+]
+ignore = [
+    "E501",   # line length is the formatter's job (line-length above), not a hard lint error
+    "RUF001", # this suite deliberately matches real UI text/model output using curly quotes,
+    "RUF002", # em dashes, and other "ambiguous" typographic characters (see e.g.
+    "RUF003", # utils/chat_leak_signatures.py) — flagging them as suspicious is just noise here
+]
+
+[tool.ruff.format]
+quote-style = "double"

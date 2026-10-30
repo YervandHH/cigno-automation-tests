@@ -1,0 +1,124 @@
+import base64
+import html
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+from utils import config
+
+CHAT_RESULTS_PATH = config.ROOT_DIR / f"chat-results-{config.ENV}.json"
+CHAT_RESULTS_ASSETS_DIR = config.ROOT_DIR / f".chat-results-assets-{config.ENV}"
+
+CLAUDE_BIN = shutil.which("claude") or "/opt/homebrew/bin/claude"
+CLAUDE_AVAILABLE = Path(CLAUDE_BIN).exists()
+CLAUDE_DISALLOWED_TOOLS = "Bash,Edit,Write,WebFetch,WebSearch,Agent,Artifact,NotebookEdit"
+
+# Claude's issue sentences quote the exact offending phrase(s) verbatim (see
+# CONTENT_LAYOUT_MATCH_STRICT_SYSTEM_PROMPT and VISION_SYSTEM_PROMPT) — bolding those quoted spans
+# lets a reviewer spot the actual conflicting wording at a glance instead of re-reading the
+# whole sentence. Runs on already-html.escape()'d text, so it only ever matches/wraps text
+# that's already safe.
+_QUOTED_SPAN_RE = re.compile(r"&quot;.*?&quot;")  # not [^&]: escaped ' and & inside a quote are entities too
+
+
+def _bold_quoted(escaped_text: str) -> str:
+    return _QUOTED_SPAN_RE.sub(lambda m: f"<b>{m.group(0)}</b>", escaped_text)
+
+
+def run_claude(prompt: str, system_prompt: str, input_text: str | None = None, timeout: int = 120) -> str | None:
+    try:
+        result = subprocess.run(
+            [
+                CLAUDE_BIN,
+                "-p",
+                prompt,
+                "--system-prompt",
+                system_prompt,
+                "--model",
+                "sonnet",
+                "--output-format",
+                "text",
+                "--no-session-persistence",
+                "--disallowedTools",
+                CLAUDE_DISALLOWED_TOOLS,
+            ],
+            input=input_text,
+            cwd=config.ROOT_DIR,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+    except (subprocess.TimeoutExpired, OSError):  # OSError: the claude binary is missing or not executable
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def trim_whitespace(path: Path, padding: int = 12, threshold: int = 10) -> None:
+    from PIL import Image, ImageChops
+
+    img = Image.open(path).convert("RGB")
+    background = Image.new("RGB", img.size, img.getpixel((0, 0)))
+    diff = ImageChops.difference(img, background).convert("L").point(lambda p: 255 if p > threshold else 0)
+    bbox = diff.getbbox()
+    if bbox is None:
+        return
+    left, upper, right, lower = bbox
+    left = max(0, left - padding)
+    upper = max(0, upper - padding)
+    right = min(img.width, right + padding)
+    lower = min(img.height, lower + padding)
+    img.crop((left, upper, right, lower)).save(path)
+
+
+def image_to_data_uri(path) -> str | None:
+    if not path or not Path(path).is_file():
+        return None
+    return "data:image/png;base64," + base64.b64encode(Path(path).read_bytes()).decode()
+
+
+def load_chat_results() -> list[dict] | None:
+    """Read-only: the results stay on disk until consume_chat_results(), so a dry run or a failed report build
+    doesn't lose them."""
+    if not CHAT_RESULTS_PATH.is_file():
+        return None
+    import json
+
+    return json.loads(CHAT_RESULTS_PATH.read_text())["sections"]
+
+
+def consume_chat_results() -> None:
+    """Drop the chat results once a real (non-dry-run) report has included them."""
+    CHAT_RESULTS_PATH.unlink(missing_ok=True)
+    shutil.rmtree(CHAT_RESULTS_ASSETS_DIR, ignore_errors=True)
+
+
+def render_case_shot_grid(checks: dict, check_order: list[tuple[str, str]], case_name: str) -> str:
+    grouped, order = {}, []
+    for label, key in check_order:
+        for item_id, issue, screenshot_path in checks.get(key, []):
+            if item_id not in grouped:
+                grouped[item_id] = {"screenshot": None, "issues": []}
+                order.append(item_id)
+            if grouped[item_id]["screenshot"] is None and screenshot_path:
+                grouped[item_id]["screenshot"] = screenshot_path
+            grouped[item_id]["issues"].append((label, issue))
+
+    figures = []
+    for item_id in order:
+        info = grouped[item_id]
+        data_uri = image_to_data_uri(info["screenshot"])
+        img_html = (
+            f'<span class="shot-zoom" tabindex="0" role="button">'
+            f'<img src="{data_uri}" loading="lazy" alt="{html.escape(case_name)} screenshot"></span>'
+            if data_uri
+            else ""
+        )
+        issues_html = "".join(
+            f"<li>{html.escape(label)}: {_bold_quoted(html.escape(issue))}</li>" for label, issue in info["issues"]
+        )
+        figures.append(
+            f'<figure class="shot-card"><div class="shot-label">{html.escape(item_id)}</div>{img_html}'
+            f'<ul class="shot-issues">{issues_html}</ul></figure>'
+        )
+    return "".join(figures)

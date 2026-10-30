@@ -1,0 +1,57 @@
+import allure
+from playwright.sync_api import Page, expect
+
+from pages.base_page import BasePage
+
+
+class LeftNavPage(BasePage):
+    def __init__(self, page: Page):
+        super().__init__(page)
+
+    def _click_until_visible(self, trigger, expected, attempts: int = 3, per_attempt_timeout: int = 5_000) -> None:
+        for attempt in range(attempts):
+            trigger.click()
+            try:
+                expect(expected).to_be_visible(timeout=per_attempt_timeout)
+                return
+            except AssertionError:
+                if attempt == attempts - 1:
+                    raise
+
+    def has_client(self, name: str) -> bool:
+        add_project_button = self.page.get_by_role("button", name=f"Add project to {name}", exact=True)
+        # the sidebar tree renders after the dashboard shell, so give it a moment before deciding it's absent
+        try:
+            expect(add_project_button.first).to_be_visible(timeout=10_000)
+        except AssertionError:
+            return False
+        return True
+
+    @allure.step("Create client: {name}")
+    def add_client(self, name: str, website: str) -> None:
+        self.page.get_by_role("button", name="Add item to My organization's resources").click()
+        name_box = self.page.get_by_placeholder("Enter client name...")
+        # "Add item" creates a "New client" right away; filling before its form loads gets reset
+        expect(name_box).to_have_value("New client", timeout=15_000)
+        self.page.get_by_placeholder("example.com").fill(website)
+        name_box.fill(name)
+        expect(name_box).to_have_value(name)
+        self.page.get_by_role("button", name="Save changes", exact=True).click()
+        expect(self.page.get_by_role("button", name=f"Add project to {name}", exact=True)).to_be_visible(timeout=45_000)
+
+    @allure.step("Create project: {project_name} (client: {client_name})")
+    def add_project(self, client_name: str, project_name: str) -> None:
+        self.page.get_by_role("button", name=f"Add project to {client_name}", exact=True).click()
+        self.page.get_by_role("textbox", name="Project name").fill(project_name)
+        self.page.get_by_role("button", name="Create project").click()
+        expect(self.page.get_by_role("button", name=f"Add deliverable to {project_name}")).to_be_visible(timeout=45_000)
+
+    @allure.step("Start new deliverable under project: {project_name}")
+    def start_deliverable(self, project_name: str):
+        from pages.deliverable_brief_page import DeliverableBriefPage
+
+        add_button = self.page.get_by_role("button", name=f"Add deliverable to {project_name}")
+        brief = DeliverableBriefPage(self.page)
+        # prod (2026-10-13) skips the "Build a deliverable" step and opens build mode directly
+        self._click_until_visible(add_button, brief.build_a_deliverable_button.or_(brief.standard_project_button))
+        return brief

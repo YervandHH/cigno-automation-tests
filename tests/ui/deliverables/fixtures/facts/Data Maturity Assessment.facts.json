@@ -1,0 +1,301 @@
+{
+  "document": "Data Maturity Assessment.pdf",
+  "categories": [
+    {
+      "category": "Document Purpose & Sourcing",
+      "facts": [
+        "Title: BNP Paribas Enterprise Data Maturity & BCBS 239 Readiness",
+        "Subtitle: External Research Compendium — Company Profile, Regulatory Requirements, ECB Supervisory Context, Sector Remediation Benchmarks",
+        "Engagement purpose: evaluate BNP Paribas enterprise-wide data maturity, remediate legacy data governance/quality issues, prepare for BCBS 239/ESG/RDA across Retail, CIB",
+        "Compiled 21 August 2026",
+        "Document type: secondary/open-source research compendium, not an official BNP Paribas or ECB publication",
+        "Sourcing convention: bracketed [n] source numbers keyed to Source Index; [VERIFY] tags for unconfirmed items",
+        "Headline finding: BNP Paribas Fortis fined €10.4m by ECB Dec 2024 for inaccurate capital/RWA data across 31 quarters (2014-2021)"
+      ]
+    },
+    {
+      "category": "BNP Paribas Corporate Profile & Group Structure",
+      "facts": [
+        "Three divisions: CIB (Corporate & Institutional Banking), CPBS (Commercial, Personal Banking & Services), IPS (Investment & Protection Services)",
+        "CIB comprises Global Markets, Securities Services, Corporate Banking; organised EMEA/Americas/Asia-Pacific",
+        "CPBS covers retail/commercial banking in France, Italy, Belgium, Luxembourg plus Europe-Mediterranean",
+        "IPS covers asset management, insurance, wealth management",
+        "Headquarters: 20 Boulevard des Italiens, Paris",
+        "Listed on Euronext Paris and London Stock Exchange; CAC 40 constituent",
+        "FSB 2025 G-SIB list: Bucket 2 (1.5% additional CET1 buffer), unchanged from 2024",
+        "Higher systemic surcharge than Deutsche Bank, Santander, Société Générale (all Bucket 1)",
+        "Directly supervised by ECB since 2014 as SSM significant institution"
+      ]
+    },
+    {
+      "category": "BNP Paribas Financial & Operational Scale (FY2024)",
+      "facts": [
+        "Total assets ≈€2,705bn (BNPP) / ≈$2,810bn (S&P Global) / ≈€2,793bn (Wikipedia) [VERIFY discrepancy]",
+        "Net banking income ≈€45.74bn, +6.30% YoY, FY2024",
+        "Employees ≈183,000 (>145,000 in Europe), down from ≈185,000 FY2023",
+        "Countries of operation: 63 (down from 65 FY2023); Wikipedia figure 56 inconsistent [VERIFY]",
+        "IT/technology spend ≈€7.5bn (2023), ≈16% of net banking income under 'GTS 2025' plan, guided below 16% by 2025",
+        "CET1 requirement post-2024 SREP 10.29% (excl. P2G): 1.50% G-SIB + 2.50% conservation + 1.14% P2R + 0.65% countercyclical, effective 1 Jan 2025",
+        "Actual CET1 ratio 12.7% as of 30 Sep 2024"
+      ]
+    },
+    {
+      "category": "G-SIB Peer Comparison (2025 FSB Bucket List)",
+      "facts": [
+        "HSBC ≈$2,990bn, Bucket 3 (2.0%)",
+        "BNP Paribas ≈€2,705bn/$2,810bn, Bucket 2 (1.5%)",
+        "Crédit Agricole Group ≈$2,694bn, Bucket 2 (1.5%)",
+        "Santander ≈$1,902bn, Bucket 1 (1.0%)",
+        "Société Générale ≈$1,602bn, Bucket 1 (1.0%)",
+        "UBS ≈$1,563bn, Bucket 2 (1.5%)",
+        "Deutsche Bank ≈$1,436bn, Bucket 1 (1.0%), moved down from Bucket 2 in 2024"
+      ]
+    },
+    {
+      "category": "BNP Paribas Regulatory Enforcement History",
+      "facts": [
+        "ECB fine on BNP Paribas Fortis SA/NV €10.4 million (decision 13 Nov 2024, announced 20 Dec 2024)",
+        "Misconduct: knowingly non-compliant internal models, understated RWA/overstated capital ratios, credit & dilution risk on factoring exposures, 31 consecutive quarters 2014-2021",
+        "ECB classified misconduct as 'high'/severe (intentional)",
+        "BaFin fine BNP Paribas S.A. German branch €830,000 (3 Jul 2024), client cost-disclosure/MiFID II suitability failures FY2019/2020",
+        "National Bank of Belgium fine BNP Paribas Fortis €15 million (2023), AML failings 2014-2019",
+        "BNP Paribas $8.9 billion fine (2014) for US sanctions violations (Iran, Sudan, Cuba); largest penalty in bank's history; active litigation per Sept 2025 SDNY ruling",
+        "No BNP Paribas-specific public ECB finding on BCBS 239/RDARR compliance status beyond the Fortis fine"
+      ]
+    },
+    {
+      "category": "BNP Paribas Data Governance Organisation",
+      "facts": [
+        "Group Chief Data Officer: Rim Tehraoui",
+        "Tehraoui's prior remit: led Risk Anticipation department, built Group AI practice in Risk, developed ESG risk-management framework/'ESG data supply chain'",
+        "Unconfirmed whether Group CDO sits on Executive Committee; only Group CIO confirmed as ExCo member among tech/data roles",
+        "Federated structure: divisional/business-line CDOs alongside Group CDO",
+        "Thomas Durif — CDO for Securities Services, paired with Chief Digital Services Officer, under 'GTS 2025' plan",
+        "Christophe Bonnefoux — CDO for Asset Management (new role), hired from Accenture Digital",
+        "CIB/Risk divisions post 'Head of Data Governance' roles tied to BCBS 239 and GDPR compliance",
+        "Securities Services governance framework steered by CDO, covering data protection and data quality/integrity",
+        "'Know Your Data Culture' training programme run by a 'Data Office' department, assessing accuracy, consistency, completeness, integrity, timeliness, uniqueness, validity",
+        "Job postings reference 'data mesh/domain-oriented data products' terminology for data-architect roles",
+        "No public evidence BNP Paribas references DAMA-DMBOK or another named external maturity framework"
+      ]
+    },
+    {
+      "category": "BNP Paribas Technology & Data Infrastructure Moves (2023-2026)",
+      "facts": [
+        "Marc Camus appointed Group CIO effective 1 April 2025, succeeding Bernard Gavgani",
+        "Camus joined Executive Committee, reports to Group COO Philippe Maillard",
+        "Camus: ~30-year BNP Paribas veteran, previously CIO of BNP Paribas Fortis for six years",
+        "LLM-as-a-Service platform launched Group-wide ~June 2025 (open-source, Mistral AI, internally-trained models, dedicated GPU capacity); initial rollout Hello bank! and general inspection department",
+        "Mistral AI partnership began Sept 2023 (Global Markets), formalised Group-wide multi-year July 2024, extended further three years, ~100 use cases incl. 24/7 customer virtual assistant",
+        "IBM Cloud partnership renewed 29 Apr 2025: renewed 10-year agreement; IBM Cloud hosted in own data centres since 2019; new data-centre capacity planned 2028",
+        "Oracle cloud partnership signed to develop multicloud strategy",
+        "No public evidence of Snowflake, Databricks, or Palantir Group-level enterprise partnership [VERIFY]"
+      ]
+    },
+    {
+      "category": "BNP Paribas ESG Reporting Posture",
+      "facts": [
+        "First-wave CSRD reporter (large listed company/bank >500 employees)",
+        "Remains subject to CSRD/ESRS on current timeline despite EU 2025 'Stop-the-Clock' delay for later waves",
+        "Securities Services content: 'data fragmentation remains a major challenge'; Pillar 3 requires sourcing/validating/reconciling ESG data",
+        "European banks struggle to collect climate-risk data from SME clients",
+        "Proprietary 'ESG Assessment' tool rolled out progressively since 2021 to monitor corporate-client ESG performance/risk [VERIFY]",
+        "Engaged with EBA Pillar 3 ESG disclosure framework via October 2020 consultation response"
+      ]
+    },
+    {
+      "category": "BCBS 239 Framework (14 Principles)",
+      "facts": [
+        "BCBS 239 'Principles for effective risk data aggregation and risk reporting' published January 2013",
+        "14 principles total: 11 for banks, 3 for supervisors, in 4 categories",
+        "Category I Overarching governance & infrastructure: Principle 1 Governance, Principle 2 Data architecture & IT infrastructure",
+        "Category II Risk data aggregation capabilities: Principle 3 Accuracy & integrity, 4 Completeness, 5 Timeliness, 6 Adaptability",
+        "Category III Risk reporting practices: Principle 7 Accuracy, 8 Comprehensiveness, 9 Clarity & usefulness, 10 Frequency, 11 Distribution",
+        "Category IV Supervisory review, tools & cooperation: Principle 12 Review, 13 Remedial actions & supervisory measures, 14 Home/host cooperation",
+        "Applied to G-SIBs designated by Nov 2012, compliance deadline 1 Jan 2016 (3 years for later-designated G-SIBs)",
+        "Committee 'strongly suggested' extension to D-SIBs — basis for ECB extending to all SSM significant institutions"
+      ]
+    },
+    {
+      "category": "BCBS 239 Industry Compliance Status",
+      "facts": [
+        "Basel Committee 6th progress report (28 Nov 2023) assessed 31 G-SIBs designated 2011-2021",
+        "Only 2 of 31 G-SIBs fully comply with all principles; no single principle fully implemented by all 31 banks",
+        "Earlier Basel Committee review (June 2017): only 3 of 30 banks fully compliant",
+        "Average compliance score moved 3.14 (2019) to 3.17 (2022/23) on 1-4 scale [VERIFY]",
+        "6 of 11 bank-facing principles regressing/stalling vs progress across all 11 in prior update [VERIFY]",
+        "Committee attributes slow progress to diversity of global operations, evolving business models, need for high-frequency data",
+        "Persistent gaps: incomplete/inconsistent data lineage; manual-reconciliation-reliant DQ controls; fragmented/legacy IT (M&A legacy); inability to aggregate risk data quickly under stress"
+      ]
+    },
+    {
+      "category": "ECB/SSM RDARR Supervisory History",
+      "facts": [
+        "2016 ECB thematic review (published May 2018) assessed 25 significant institutions incl. G-SIIs against BCBS 239",
+        "Methodology: self-assessed gap analyses, action plans, data-lineage exercise on two data points, 'fire drill' stress test with independent internal-audit validation",
+        "Verbatim: 'none of the significant institutions in the sample...had fully followed the BCBS 239 principles'",
+        "Footnote: large-scale risk-ratio miscalculations from reconciliation errors/manual adjustments; 40+ working days production time for monthly risk reports",
+        "June 2019: SSM Supervisory Board Chair letter urging 'substantial and timely improvements' and 'integrated reporting solutions'",
+        "May 2024: ECB finalised 'Guide on effective risk data aggregation and risk reporting' after July 2023 consultation",
+        "Verbatim: 'progress made by significant institutions to date has been generally insufficient... full adherence...has yet to be achieved'",
+        "RDARR was 'the worst-rated sub-category of internal governance in the 2023 SREP cycle'; data-quality management 'the least mature IT risk control domain'",
+        "Guide's 7 priority areas incl. management-body responsibilities, scope of application, effective data governance framework",
+        "Good-practice examples: dedicated annual BCBS 239 budgets, board-approved remediation plans, group-level data-quality repositories, 1-2 designated accountable management-board members",
+        "February 2025 supervisory newsletter: 105 participating banks' self-assessments; banks 'do not yet view themselves as fully aligned'",
+        "On-site findings: insufficient board attention, inflexible legacy IT, manual-correction DQ issues, unclear 'critical' data criteria, incomplete governance frameworks, absent remediation timelines"
+      ]
+    },
+    {
+      "category": "RDARR as Standing ECB Supervisory Priority (2025-2028)",
+      "facts": [
+        "SSM Supervisory Priorities 2025-27 (16 Dec 2024): RDARR named Priority-2 vulnerability",
+        "2024 SREP/on-site campaign weaknesses: management-body involvement, RDARR framework comprehensiveness, IT infrastructure adequacy, fragmented IT systems, data-quality management",
+        "New annual 'Management Report on Data Governance and Data Quality' questionnaire introduced",
+        "SSM Supervisory Priorities 2026-28 (18 Nov 2025): progress 'remains slow', SREP 2025 shows persistent deficiencies, no improvement in average sub-score",
+        "Dec 2024: ECB Supervisory Board approved system-wide strategy to monitor RDARR compliance",
+        "ECB Supervision Blog (22 Jan 2026): supervisors will closely monitor follow-up actions given slow pace of progress",
+        "No mention of BNP Paribas by name in any RDARR priority document",
+        "Escalation toolkit (March 2024 blog): written recommendations, named board-member accountability, Article 16 SSM Regulation binding requirements, asset caps/growth limits, extra on-site inspections, quarterly reporting under penalty-payment threat, sanctioning procedures",
+        "Three anonymised ECB case examples illustrating escalation toolkit",
+        "No named-bank Pillar 2 add-on or binding qualitative requirement publicly attributed to RDARR/BCBS-239 deficiencies confirmed"
+      ]
+    },
+    {
+      "category": "Adjacent Data-Intensive Regulatory Programmes",
+      "facts": [
+        "COREP/FINREP: EBA increasing synergy with stress-test data needs to avoid duplicative pipelines",
+        "EBA/ECB stress testing dependent on same BCBS-239-targeted data infrastructure (Principle 5/6 failure mode)",
+        "AnaCredit: ECB loan-by-loan credit-data reporting regime, described as 'direct outgrowth of BCBS 239 logic'",
+        "IReF (Integrated Reporting Framework): harmonises AnaCredit, BSI, MIR, SHS-S; originally targeted 2027 go-live",
+        "IReF revised (June 2026 announcement): reporting start Q2 2030, one-year pilot, first official reporting Q2 2031, draft-Regulation consultation planned H2 2027",
+        "Basel III finalisation ('Basel IV'): EU CRR3/CRD6 mostly from 1 Jan 2025 (CRD6 transposition early 2026)",
+        "UK 'Basel 3.1' from 1 Jan 2027; US 'Basel III Endgame' proposal reissued 19 March 2026",
+        "Output floor phases in from 50% (2025) to 72.5% by 2030 (transitional to end-2032), requiring parallel IRB/standardised RWA calculations"
+      ]
+    },
+    {
+      "category": "ESG Reporting Data Requirements for Banks",
+      "facts": [
+        "CSRD/ESRS in force since January 2023: financed emissions, EU Taxonomy eligibility/alignment, double-materiality disclosures",
+        "First-wave entities (>500 employees, incl. BNP Paribas) already reporting FY2024/2025",
+        "EBA Pillar 3 ESG disclosures (binding ITS under CRR Art. 449a): climate transition/physical risk, mitigation actions, taxonomy-alignment across 10 templates",
+        "Banks unable to estimate Scope 3 emissions must disclose implementation plan instead",
+        "Green Asset Ratio (GAR) data expected from December 2023",
+        "Banking Book Taxonomy Alignment Ratio (BTAR) data from June 2024",
+        "'Stop-the-Clock' Directive (proposed 26 Feb 2025, in force 17 Apr 2025): postpones CSRD for Wave 2/3 by two years (Wave 2 reports 2028 for FY2027), delays CS3D first phase by one year",
+        "EFRAG published revised simplified ESRS exposure drafts 31 July 2025",
+        "Commission adoption via delegated act expected summer 2026",
+        "December 2025: Parliament and Council reached provisional political agreement on further CSRD/CS3DD simplification"
+      ]
+    },
+    {
+      "category": "Data-Maturity Assessment Frameworks",
+      "facts": [
+        "DAMA-DMBOK: reference framework (not scoring model), 11 knowledge areas (Data Governance, Data Architecture, Data Quality, Metadata Management, Master/Reference Data Management, etc.)",
+        "CMMI Data Management Maturity (DMM): 5 levels (Initial → Managed/Repeatable → Defined → Measured/Managed → Optimized), ~25 process areas across six capability categories [VERIFY count]",
+        "EDM Council DCAM: 8 core components (Strategy, Business Case & Funding, Program, Data Governance, Data Architecture, Technology Architecture, Data Quality Management, Data Operations & Control Environment)",
+        "DCAM explicitly mapped to BCBS 239 ('BCBS 239 defines what, DCAM helps answer how')",
+        "DCAM identified as most likely bank-relevant framework for BNP Paribas's Retail/CIB/CPBS maturity-gap assessment",
+        "Fifth Third Bank DCAM case study: multi-year journey, repeated PwC third-party assessments, uplift 100% components/76% capabilities/~55% sub-capabilities, 'well ahead of industry peers'",
+        "Standard Bank (South Africa): first African bank to adopt DCAM enterprise-wide, engaged EDM Council partner to validate roadmap"
+      ]
+    },
+    {
+      "category": "Sector Enforcement Cases — Citigroup/Citibank",
+      "facts": [
+        "2020 Fed exam: 'significant ongoing deficiencies' incl. data quality management and regulatory reporting",
+        "OCC Consent Order AA-EC-2020-64 (7 Oct 2020): $400 million civil money penalty",
+        "Order Article V 'DATA GOVERNANCE PROGRAM' required analysis of DQ/aggregation/EUC processes and submission of a Data Governance Program",
+        "Fed parallel order required 'end state' data-quality definition with interim target dates",
+        "2023 NY Fed exam found ongoing DQ management deficiencies, ineffective compensating controls",
+        "Fed assessed $60.6 million (10 Jul 2024); OCC amended order and assessed $75 million",
+        "Combined ~$136 million in 2024; total penalties since 2020 ~$535.6 million",
+        "Acting Comptroller Michael Hsu quote: 'certain persistent weaknesses remain, in particular with regard to data'",
+        "UK 2019: PRA fined Citigroup UK entities £43.9 million combined, 2014-2018, 'six substantive matters'",
+        "CDO leadership churn: Rob Casper (ex-JPMorgan CDO) hired 2021, departed 2023",
+        "Kathleen Martin, interim data-transformation chair, terminated Sept 2023, sued Citi alleging firing for refusing to misreport consent-order compliance metrics to OCC (Citi disputes)",
+        "Japan Mehta named CDO Oct 2023",
+        "By 2025/26: data folded into new Enterprise Data Office under Ashutosh Nawani, reporting into CTO Tim Ryan's org under COO Anand Selva",
+        "Citi reportedly spent $12.2 billion on technology, over half tied to regulatory-requirement modernisation"
+      ]
+    },
+    {
+      "category": "Sector Enforcement Cases — Other Named Banks",
+      "facts": [
+        "Deutsche Bank Trust Corp — Fed CCAR objection (29 Jun 2016): deficiencies in risk measurement, stress testing, data infrastructure; Santander Holdings USA received similar objection same cycle",
+        "Wells Fargo — Fed Consent Order (2 Feb 2018): required comprehensive risk data governance framework; asset cap at $1.95tn lifted 3 Jun 2025 after ~7 years",
+        "HSBC — FinCEN/OCC (2010-12): automated system not acquired until April 2011, validated a year later; manual reviews on >$15bn bulk cash; $1.9bn global settlement (2012)",
+        "TD Bank — OCC/FinCEN/Fed/DOJ (Oct 2024): 'significant, systemic breakdowns'; ~$18.3tn unmonitored Jan 2018-Apr 2024; ~$3.09-3.1bn combined settlement",
+        "TD Bank FinCEN order reportedly required independent monitor's assessment of data governance framework [VERIFY]",
+        "Danske Bank — Danish FSA (May 2018): Estonian branch ran separate unintegrated IT platform; 8 orders + 8 reprimands; SEC securities fraud charges Dec 2022",
+        "Deutsche Bank AG — Fed cumulative penalties: 2023 $186.4m penalty for violating 2015/2017 consent orders, incl. $46.2m tied to Danske Estonia BSA/AML governance"
+      ]
+    },
+    {
+      "category": "Chief Data Officer Operating Models at Peer Banks",
+      "facts": [
+        "JPMorgan Chase: Teresa Heitsenrether (Group CDO, retiring end-2026), reports to COO; federated matrix with business-line CDOs (e.g. CIB Chief Data & Analytics Officer)",
+        "HSBC: Group-level CDO unclear [VERIFY]; data folded into expanded Group CIO role (Stuart Riley) covering Data and Innovation",
+        "Citigroup: standalone CDO replaced by Enterprise Data Office under Ashutosh Nawani; consent-order-driven restructuring",
+        "Deutsche Bank: Eugene Gilerson Group CDO (Jun 2025); likely under board-level Chief Technology, Data and Innovation Officer Marie-Jeanne Deverdun (from May 2026) [VERIFY]",
+        "Barclays: Group CDO not identified by name [VERIFY]; multi-tier Group CDO + divisional/functional CDOs + 'Group Data Council'",
+        "Standard Chartered: Shebani Baweja (May 2026), reports to COO Technology & Operations/CISO-Data Alvaro Garrido",
+        "UBS: no confirmed CDO title [VERIFY]; data/tech leadership associated with CTO Mike Dargan during Credit Suisse integration",
+        "BNP Paribas: Rim Tehraoui [VERIFY secondary source]; reporting line unclear [VERIFY]; federated Group CDO + divisional CDOs",
+        "Bank of America: no standalone Group CDO found; CIO for Data Mgmt Tech & Enterprise Architecture Michelle Boston [VERIFY]",
+        "Wells Fargo: Ashley Regner CDO (Apr 2025) [VERIFY]; dedicated Chief Data Office",
+        "Goldman Sachs: Neema Raphael, also Head of Data Engineering; CDO+engineering deliberately merged (Legend platform)",
+        "Deloitte 2025 CDO Survey: 42% of CDOs prefer reporting to CIO (up from 23% in 2024) [VERIFY]",
+        "McKinsey recommends federated bank operating model; estimates banks spend ~6-12% of annual tech budget on data",
+        "KPMG: CDO role evolving toward 'service provider for finance, risk control, and operations' and board-level strategic sponsor"
+      ]
+    },
+    {
+      "category": "Remediation Programme Structure & Cost Benchmarks",
+      "facts": [
+        "ECB 2018 good-practice design: central data governance office (2nd line) for policy/DQ-framework oversight/classifying critical data",
+        "Network of local data owners per legal entity/business line (1st line), escalating to CEO",
+        "Steering committees for group-wide implementation consistency; boards holding policy-approval/oversight roles",
+        "BCG's four building blocks of data governance: data structures, data policies, data tools, organisation/target operating model",
+        "JPMorgan Chase: ≈$17bn annual IT spend; targeting 70% of 6,000+ applications migrated to cloud; 32 global data centres; 'Cloud Blueprints'",
+        "Goldman Sachs: 'Goldman Sachs Financial Cloud for Data' on AWS; Global Investment Research Portal migrated fully to AWS",
+        "Barclays: extended HPE GreenLake private-cloud contract (Sep 2024) covering 50,000+ workloads; hiring for Lakehouse/Data Mesh roles in Consumer Credit Risk",
+        "Barclays MDM programme: Cognos/Ab Initio/Teradata/Trillium stack; credited with cost reduction and reduced fine risk",
+        "McKinsey (June 2015)/IIF survey: average G-SIB BCBS-239 transformation spend ≈$230 million; average D-SIB spend ≈$75 million",
+        "Aggregate industry-wide BCBS 239 investment estimated $12-15 billion",
+        "Vendor estimate: ongoing annual BCBS 239 compliance spend $50-200 million [VERIFY]",
+        "Basel Committee Nov 2023: 'nearly 10 years after initial publication...significant work remains'",
+        "McKinsey report titled 'A marathon, not a sprint'",
+        "Original G-SIB compliance deadline January 2016; most G-SIBs still not fully compliant ~eight years later"
+      ]
+    },
+    {
+      "category": "Consolidated Verification Flags (Document's Own Uncertainty List)",
+      "facts": [
+        "Exact FY2024/2025 BNP Paribas assets/revenue/employee-count inconsistent across sources",
+        "Country-of-operation count discrepancy (63 vs Wikipedia's 56)",
+        "IT spend figures sourced to single French trade-press article, not independently verified",
+        "Whether Rim Tehraoui sits on BNP Paribas Executive Committee — unconfirmed",
+        "BNP Paribas Group CDO reporting line — not confirmed from primary source",
+        "Whether BNP Paribas has any bank-specific ECB RDARR/BCBS 239 compliance rating disclosed — none found",
+        "Exact BCBS compliance decimal scores (3.14→3.17; '6 of 11 regressed') not independently extracted from primary BIS PDF",
+        "No named bank confirmed as receiving Pillar 2 add-on/binding requirement specifically attributed to RDARR/BCBS-239",
+        "TD Bank 'first-ever data governance review' characterisation — secondary-sourced only",
+        "Danske Bank Estonia-IT-platform finding — exact quoted sentence not independently pulled from primary FSA PDF",
+        "Deutsche Bank AG 2015/2017/2023 orders — explicit 'data governance/infrastructure' framing not independently confirmed",
+        "CDO reporting lines at HSBC, Barclays, UBS, Bank of America, Wells Fargo — unconfirmed from primary sources",
+        "McKinsey's exact G-SIB vs D-SIB cost-split figures ($230m/$75m) — one source transposed these",
+        "CMMI-DMM's exact process-area count (~25) and six-category structure — synthesised, not primary-confirmed",
+        "IReF revised Q2 2030/Q2 2031 timeline — drawn from single June 2026 ECB press release"
+      ]
+    }
+  ],
+  "not_required": [
+    "Section numbering/heading scaffolding (1. through 11.)",
+    "Table column headers (e.g. 'Metric/Value/Period', 'Bank/Reports to/Model')",
+    "Source Index (Section 11): 133 numbered citation/URL entries — bibliographic references, not standalone facts",
+    "'How to use this document' instructional preamble paragraph",
+    "Disclaimer that compendium is 'Not an official BNP Paribas or ECB publication'",
+    "Repeated bracketed citation markers [n] and [VERIFY] tags as formatting notation (the underlying flagged claims are captured in the Verification Flags category; the bracket notation itself is not a fact)"
+  ]
+}

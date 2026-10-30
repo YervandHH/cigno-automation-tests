@@ -1,0 +1,64 @@
+import io
+import os
+import warnings
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from utils.env_crypto import KEY_ENV_VAR, decrypt_bytes
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+ENV = os.environ.get("ENV", "dev")
+ENV_FILE = ROOT_DIR / f".env.{ENV}"
+ENC_FILE = ROOT_DIR / f".env.{ENV}.enc"
+SHARED_ENV_FILE = ROOT_DIR / ".env.shared"
+SHARED_ENC_FILE = ROOT_DIR / ".env.shared.enc"
+
+if SHARED_ENV_FILE.is_file():
+    load_dotenv(SHARED_ENV_FILE)
+elif SHARED_ENC_FILE.is_file() and os.environ.get(KEY_ENV_VAR):
+    # fresh clone / CI: only the committed .enc exists (Karapp, Slack, Jira keys). Never override: the
+    # per-ENV file below wins, as with the plaintext file.
+    try:
+        load_dotenv(stream=io.StringIO(decrypt_bytes(SHARED_ENC_FILE, os.environ[KEY_ENV_VAR]).decode()))
+    except SystemExit as e:
+        warnings.warn(f"{SHARED_ENC_FILE.name}: {e} Karapp/Slack/Jira values will be empty.", stacklevel=2)
+
+if ENV_FILE.is_file():
+    load_dotenv(ENV_FILE, override=True)
+elif ENC_FILE.is_file():
+    key = os.environ.get(KEY_ENV_VAR)
+    if key:
+        load_dotenv(stream=io.StringIO(decrypt_bytes(ENC_FILE, key).decode()), override=True)
+    else:
+        warnings.warn(
+            f"{ENC_FILE.name} found but {KEY_ENV_VAR} is not set — cannot decrypt. "
+            f"Export {KEY_ENV_VAR}, or set BASE_URL/TEST_USER_EMAIL/TEST_USER_PASSWORD directly.",
+            stacklevel=2,
+        )
+else:
+    warnings.warn(
+        f"Neither {ENV_FILE.name} nor {ENC_FILE.name} found — copy .env.{ENV}.example to "
+        f"{ENV_FILE.name} and fill in real values, or set BASE_URL/TEST_USER_EMAIL/"
+        "TEST_USER_PASSWORD directly in the shell.",
+        stacklevel=2,
+    )
+
+BASE_URL = os.environ.get("BASE_URL", "https://staging-app.cignoai.com")
+# The per-ENV file above is loaded with override=True, so a plain TEST_USER_EMAIL in the shell would be clobbered —
+# the *_OVERRIDE pair (set by the control panel's Account fields) wins over it instead.
+TEST_USER_EMAIL = os.environ.get("TEST_USER_EMAIL_OVERRIDE") or os.environ.get("TEST_USER_EMAIL", "")
+TEST_USER_PASSWORD = os.environ.get("TEST_USER_PASSWORD_OVERRIDE") or os.environ.get("TEST_USER_PASSWORD", "")
+
+SLACK_BOT_TOKEN = os.environ.get("SLACK_BOT_TOKEN", "")
+TARGET_CHANNEL_ID = os.environ.get("TARGET_CHANNEL_ID", "")
+
+_KARAPP_ENV_PATH = {"dev": "ai-dev", "stage": "ai-stage", "prod": "ai"}.get(ENV, "ai-dev")
+KARAPP_BASE_URL = os.environ.get("KARAPP_BASE_URL", f"https://karapp.cignoai.com/{_KARAPP_ENV_PATH}/api")
+KARAPP_API_KEY = os.environ.get("KARAPP_API_KEY", "")
+
+JIRA_BASE_URL = os.environ.get("JIRA_BASE_URL", "https://cigno.atlassian.net")
+JIRA_EMAIL = os.environ.get("JIRA_EMAIL", "")
+JIRA_API_TOKEN = os.environ.get("JIRA_API_TOKEN", "")
+JIRA_PROJECT_KEYS = [k.strip() for k in os.environ.get("JIRA_PROJECT_KEYS", "").split(",") if k.strip()]
