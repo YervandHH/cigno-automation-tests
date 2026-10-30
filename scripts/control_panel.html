@@ -410,10 +410,10 @@ function renderSlots() {
   const report = `
     <fieldset>
       <legend>Report options</legend>
-      <label class="opt"><input type="checkbox" name="dry_run"> Dry run <small>don't stage history</small></label>
-      <label class="opt"><input type="checkbox" name="strict_content_layout"> Strict Content/Layout match</label>
-      <label class="opt"><input type="checkbox" name="skip_jira"> Skip Jira bugs fetch <small>leaves the Jira section empty</small></label>
-      <label class="opt"><input type="checkbox" name="appendix_only"> Appendix only <small>just the screenshot evidence; never stages history</small></label>
+      <label class="opt"><input type="checkbox" name="dry_run" checked> Dry run <small>don't stage history</small></label>
+      <label class="opt"><input type="checkbox" name="strict_content_layout" checked> Strict Content/Layout match</label>
+      <label class="opt"><input type="checkbox" name="skip_jira" checked> Skip Jira bugs fetch <small>leaves the Jira section empty</small></label>
+      <label class="opt"><input type="checkbox" name="appendix_only" checked> Appendix only <small>just the screenshot evidence; never stages history</small></label>
     </fieldset>
     <fieldset>
       <legend>Checks · ${allNone("checks")}</legend>

@@ -6,9 +6,11 @@ import json
 import re
 import shutil
 import sys
+import threading
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from collections import Counter
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -366,6 +368,16 @@ class ReviewJob:
     sections: list[content_coherence.SectionText] | None = None  # deliverable_coherence only
 
 
+HEARTBEAT_SECONDS = 60
+_log_lock = threading.Lock()
+
+
+def _log(message: str) -> None:
+    """Timestamped progress line, flushed at once; the lock keeps concurrent workers' lines whole."""
+    with _log_lock:
+        print(f"[{datetime.now():%H:%M:%S}] {message}", flush=True)
+
+
 def _run_review_job(job: ReviewJob) -> list[tuple[str, tuple]]:
     """Runs in the review pool; returns [(checks key, issue entry)] instead of appending, so results land in the
     same order every run regardless of which claude call finishes first."""
@@ -391,8 +403,32 @@ def _run_review_job(job: ReviewJob) -> list[tuple[str, tuple]]:
 def run_review_jobs(jobs: list[ReviewJob]) -> None:
     if not jobs:
         return
-    with ThreadPoolExecutor(max_workers=min(REVIEW_WORKERS, len(jobs))) as executor:
-        results = list(executor.map(_run_review_job, jobs))  # map keeps input order
+    workers = min(REVIEW_WORKERS, len(jobs))
+    kinds = ", ".join(f"{count} {kind}" for kind, count in sorted(Counter(j.kind for j in jobs).items()))
+    _log(f"Review: {len(jobs)} job(s) ({kinds}) on {workers} worker(s)")
+    started = time.monotonic()
+    results: list[list[tuple[str, tuple]] | None] = [None] * len(jobs)  # by input index: same order every run
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        pending = {executor.submit(_run_review_job, job): (i, job, time.monotonic()) for i, job in enumerate(jobs)}
+        done_count = 0
+        while pending:
+            done, _ = wait(pending, timeout=HEARTBEAT_SECONDS, return_when=FIRST_COMPLETED)
+            if not done:
+                _log(
+                    f"Review: still running — {done_count}/{len(jobs)} done, {len(pending)} left, "
+                    f"{_format_duration(time.monotonic() - started)} elapsed"
+                )
+                continue
+            for future in done:
+                i, job, job_started = pending.pop(future)
+                results[i] = future.result()  # _run_review_job catches its own errors
+                done_count += 1
+                issues = len(results[i])
+                _log(
+                    f"Review [{done_count}/{len(jobs)}] {job.tag} {job.kind} — "
+                    f"{issues} issue(s), {_format_duration(time.monotonic() - job_started)}"
+                )
+    _log(f"Review: finished in {_format_duration(time.monotonic() - started)}")
     for job, result in zip(jobs, results, strict=True):
         for key, entry in result:
             job.checks[key].append(entry)
@@ -1098,6 +1134,8 @@ def _revisit_worker(worker_cases: list[dict]) -> list[ReviewJob]:
     try:
         with _logged_in_page() as page:
             for case in worker_cases:
+                case_started = time.monotonic()
+                _log(f"Visit: {case['type_label']} — started")
                 try:
                     status, checks = collect_checks(page, case["deliverable_url"], jobs)
                     case["status"] = status
@@ -1107,6 +1145,10 @@ def _revisit_worker(worker_cases: list[dict]) -> list[ReviewJob]:
                         case.update(collect_run_metadata(page, case["deliverable_url"], type_slug))
                         if case.get("document_path"):
                             case["grounding"] = collect_grounding(page, case["document_path"])
+                    _log(
+                        f"Visit: {case['type_label']} — {status}, "
+                        f"{_format_duration(time.monotonic() - case_started)}"
+                    )
                 except Exception as e:
                     print(f"{case['type_label']}: revisit failed — {type(e).__name__}: {e}", file=sys.stderr)
                     case["status"] = "failed"
@@ -1206,6 +1248,7 @@ def main() -> int:
         review_jobs: list[ReviewJob] = []
 
         worker_count = min(REVISIT_WORKERS, len(to_visit))
+        _log(f"Visit: {len(to_visit)} deliverable(s) on {worker_count} worker(s)")
         # Round-robin split — order doesn't matter, and this guarantees every case lands in
         # exactly one chunk (no drops/duplicates) regardless of len(to_visit) % worker_count.
         chunks = [to_visit[i::worker_count] for i in range(worker_count)]
@@ -1228,6 +1271,7 @@ def main() -> int:
 
     suffix = f"-adhoc-{datetime.now(UTC):%H%M%S}" if AD_HOC else ""
     suffix += "-appendix" if APPENDIX_ONLY else ""  # never in place of the day's full report
+    _log("Building the report")
     html_path = config.ROOT_DIR / f"test-overview-{datetime.now(UTC):%Y-%m-%d}-{config.ENV}{suffix}.html"
     try:
         newly_broken, still_open, fixed = build_html_report(cases, html_path, dry_run)

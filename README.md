@@ -302,6 +302,28 @@ Values identical across every environment (Slack webhook/token, `KARAPP_API_KEY`
 `.env.shared` instead of being repeated in every `.env.<ENV>` file — also gitignored; `config.py`
 loads it first, so any `.env.<ENV>` file can still override a given key by redefining it.
 
+**Keep `ENV_SECRET_KEY` set permanently** so you don't re-export it in every shell. On macOS/zsh add
+`export ENV_SECRET_KEY="<key>"` to `~/.zshenv` (read by every zsh, including scripts and cron) or
+`~/.zshrc` (interactive shells only), then `source` it. Use `chmod 600` on the file and never commit
+it. Daemons started by launchd don't read shell files, so a scheduled job needs the key in its
+plist's `EnvironmentVariables`. Without the key, `config.py` warns and the env values stay empty.
+
+**Claude CLI (needed for the report's AI checks).** The daily report's visual, content-vs-layout and
+coherence reviews run `claude -p ... --model sonnet` (`utils/report_doc.py`), using the CLI's own
+login — there is no API key in the env files.
+
+1. Install Claude Code so `claude` is on `PATH` (fallback: `/opt/homebrew/bin/claude`).
+2. Run `claude` once interactively and sign in; the account needs access to the Sonnet model.
+3. Check it: `claude -p "say ok" --model sonnet` should answer quickly.
+4. Scheduled runs (launchd/cron) must run as that logged-in user and be able to find `claude`.
+
+If the CLI is missing or logged out, those checks are skipped or show as "unavailable"/infra errors
+in the report, and the log says why. The calls are read-only (`Bash`, `Edit`, `Write` and other
+tools are disallowed), so no extra permissions are needed.
+
+The collector prints timestamped progress to its log (a line per deliverable visit, per finished
+review `[done/total]`, and a heartbeat every 60 seconds while it waits).
+
 ## Environments
 
 Which environment a run targets is picked with the `ENV` variable, which selects `.env.{ENV}`.

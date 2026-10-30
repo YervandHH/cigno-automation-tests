@@ -3,6 +3,7 @@ import html
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from utils import config
@@ -49,9 +50,17 @@ def run_claude(prompt: str, system_prompt: str, input_text: str | None = None, t
             text=True,
             timeout=timeout,
         )
-    except (subprocess.TimeoutExpired, OSError):  # OSError: the claude binary is missing or not executable
+    except subprocess.TimeoutExpired:
+        print(f"claude call timed out after {timeout}s", file=sys.stderr, flush=True)
         return None
-    return result.stdout.strip() if result.returncode == 0 else None
+    except OSError as e:  # the claude binary is missing or not executable
+        print(f"claude call could not start — {e}", file=sys.stderr, flush=True)
+        return None
+    if result.returncode != 0:
+        detail = (result.stderr.strip().splitlines() or ["no error output"])[0][:200]
+        print(f"claude call exited with code {result.returncode} — {detail}", file=sys.stderr, flush=True)
+        return None
+    return result.stdout.strip()
 
 
 def trim_whitespace(path: Path, padding: int = 12, threshold: int = 10) -> None:
