@@ -363,6 +363,8 @@ class ReviewJob:
     tag: str
     screenshot_path: Path | None = None
     title: str = ""
+    subtitle: str = ""  # content_layout_match only
+    source_titles: list[str] | None = None  # content_layout_match only
     content_text: str = ""
     layout_text: str = ""
     sections: list[content_coherence.SectionText] | None = None  # deliverable_coherence only
@@ -391,7 +393,9 @@ def _run_review_job(job: ReviewJob) -> list[tuple[str, tuple]]:
         if job.kind == "deliverable_coherence":
             issues = content_coherence.review_deliverable(job.sections or [])
             return [("deliverable_coherence", (job.tag, issue, None)) for issue in issues]
-        issue = review_content_layout_match(job.content_text, job.layout_text)
+        issue = review_content_layout_match(
+            job.title, job.subtitle, job.content_text, job.source_titles or [], job.layout_text
+        )
         return [("content_layout_match", (job.tag, issue, job.screenshot_path))] if issue else []
     except (ReviewUnavailable, content_coherence.CoherenceUnavailable) as e:
         return [("infra_errors", (job.tag, str(e)))]
@@ -502,6 +506,9 @@ def _check_one_section(
                 checks=checks,
                 tag=tag,
                 screenshot_path=layout_screenshot,
+                title=section.title,
+                subtitle=section.subtitle,
+                source_titles=section.source_titles(),
                 content_text=content_text,
                 layout_text=layout_text,
             )
@@ -641,40 +648,60 @@ def review_layout_screenshot(image_path: Path) -> str | None:
 
 CONTENT_LAYOUT_MATCH_SYSTEM_PROMPT = (
     "You are checking one section of an auto-generated business slide/report against "
-    "itself: its underlying CONTENT TAB text versus the text actually rendered in its "
-    "LAYOUT TAB. This is a high-level topic check only — do NOT nitpick wording, "
+    "itself: the SECTION as the app shows it (its title, subtitle, CONTENT TAB body text and "
+    "the titles of the sources it cites) versus the text actually rendered in its LAYOUT TAB. "
+    "Judge the layout against the section as a whole — the title and subtitle state its "
+    "headline and main point. This is a high-level topic check only — do NOT nitpick wording, "
     "summarization, condensing, bullet-izing, reordering, paraphrasing, or dropped detail; "
     "all of that is expected and fine. Flag an issue ONLY if the layout is about a "
     "noticeably different subject or topic than the content — i.e. they are not talking "
     "about the same thing at all. Do not explain your reasoning, and do not describe "
     "things that match. If there is no such topic mismatch, your entire response must "
     'be just the word "OK" and nothing else — no preamble, no caveats. If the topics do '
-    "mismatch, give one short sentence saying what each one talks about, and do not "
-    "include the word OK anywhere in your response."
+    "mismatch, answer in exactly these three lines and nothing else:\n"
+    "Content says: <a few words on what the section is about>\n"
+    "Layout says: <a few words on what the slide is about>\n"
+    "Explanation: <one short sentence in plain everyday language, understandable by someone "
+    "who knows nothing about the topic>\n"
+    "Do not include the word OK anywhere in your response."
 )
 
 # Used instead of CONTENT_LAYOUT_MATCH_SYSTEM_PROMPT when run with --strict-content-layout.
 CONTENT_LAYOUT_MATCH_STRICT_SYSTEM_PROMPT = (
     "You are comparing one section of an auto-generated business slide/report against "
-    "itself: its underlying CONTENT TAB text versus the text actually rendered in its "
-    "LAYOUT TAB. The layout is expected to condense, bullet, reformat, paraphrase, or drop "
+    "itself: the SECTION as the app shows it (its title, subtitle, CONTENT TAB body text and "
+    "the titles of the sources it cites) versus the text actually rendered in its LAYOUT TAB. "
+    "Judge the layout against the section as a whole: the title and subtitle state its main "
+    "point, the body holds its facts, and the source list is what it draws on. The layout is expected to condense, bullet, reformat, paraphrase, or drop "
     "minor supporting detail to fit the slide — none of that alone is a defect. Flag ONLY "
     "genuine contextual mismatches between the two: the layout states a fact, figure, or "
     "claim that contradicts the content, the layout includes a claim with no basis anywhere "
     "in the content (hallucinated), or the layout's framing changes the section's main point "
-    "or conclusion from what the content says. Do NOT flag normal summarization, reordering, "
+    "or conclusion from what the section's title, subtitle and body say, or the layout attributes "
+    "a claim to a source (e.g. a \"Source:\" line) that matches none of the section's sources. "
+    "Layout source labels are routinely shortened or reworded (\"JPMorganChase LLM Suite blog\" "
+    "for a longer page title) — only flag a source that plainly isn't in the list. When the "
+    "section's source list is empty or absent, skip the source comparison. Do NOT flag normal summarization, reordering, "
     "rewording, or omission of minor secondary detail. Do not explain your reasoning, and do "
-    "not describe things that match. When you do report a problem, quote the exact conflicting "
-    "phrase(s) verbatim in double quotes — pulled word-for-word from the layout text and/or the "
-    "content text — so the specific wording at fault can be pinpointed, rather than only "
-    "paraphrasing the issue. If there are no such problems, your entire response must "
+    "not describe things that match. If there are no such problems, your entire response must "
     'be just the word "OK" and nothing else — no preamble, no caveats. If there ARE problems, '
-    "list each one in one short sentence and do not include the word OK anywhere in your "
-    "response."
+    "report each one in exactly these three lines, with a blank line between problems and "
+    "nothing else around them:\n"
+    'Content says: "<the relevant words, quoted word-for-word from the section\'s title, '
+    'subtitle, body or source list>"\n'
+    'Layout says: "<the conflicting words, quoted word-for-word from the layout text>"\n'
+    "Explanation: <one or two short sentences in plain everyday language that someone who "
+    "knows nothing about the topic would understand: what is different and why it matters. "
+    "No jargon or analyst terms such as prescriptive, framing or basis>\n"
+    "Keep each quote to just the words that conflict, not whole paragraphs. When the layout "
+    "says something the section has nothing on, write: Content says: (nothing about this). "
+    "Do not include the word OK anywhere in your response."
 )
 
 
-def review_content_layout_match(content_text: str, layout_text: str) -> str | None:
+def review_content_layout_match(
+    title: str, subtitle: str, content_text: str, source_titles: list[str], layout_text: str
+) -> str | None:
     if not content_text or not layout_text:
         return None
     if STRICT_CONTENT_LAYOUT:
@@ -683,8 +710,10 @@ def review_content_layout_match(content_text: str, layout_text: str) -> str | No
     else:
         ask = "Check whether these two versions of the same deliverable section are about the same topic."
         system_prompt = CONTENT_LAYOUT_MATCH_SYSTEM_PROMPT
+    sources = "\n".join(f"- {t}" for t in source_titles) or "(none listed)"
     prompt = (
-        f"{ask}\n\nCONTENT TAB (source text):\n{content_text}\n\n"
+        f"{ask}\n\nSECTION TITLE:\n{title or '(none)'}\n\nSECTION SUBTITLE:\n{subtitle or '(none)'}\n\n"
+        f"CONTENT TAB (section body):\n{content_text}\n\nSECTION SOURCES (titles):\n{sources}\n\n"
         f"LAYOUT TAB (rendered slide text):\n{layout_text}"
     )
     verdict = run_claude(prompt, system_prompt, timeout=120)
@@ -800,15 +829,16 @@ _WHAT_WAS_TESTED = {
     ],
     "content_layout_match": [
         "Verify (via AI text review) the Layout tab talks about the same high-level topic "
-        "as the Content tab's source text for the same section",
+        "as the whole section: its title, subtitle, Content tab body and source titles",
         "Flag only a genuine topic mismatch — not normal summarization, rewording, or "
         "dropped detail",
     ],
     "content_layout_match_strict": [
         "Verify (via AI text review) the Layout tab's rendered text contextually matches "
-        "the Content tab's source text for the same section",
-        "Flag contradicted facts, hallucinated claims not grounded in the content, or a "
-        "changed main point/conclusion — not normal summarization or rewording",
+        "the whole section: its title, subtitle, Content tab body and source titles",
+        "Flag contradicted facts, hallucinated claims not grounded in the section, a changed "
+        "main point/conclusion, or a slide source label matching none of the section's "
+        "sources — not normal summarization or rewording",
     ],
     "placeholder": [
         'Verify the title isn\'t unfilled template boilerplate (e.g. "Section title", '

@@ -123,8 +123,10 @@ def render_case_shot_grid(checks: dict, check_order: list[tuple[str, str]], case
             if data_uri
             else ""
         )
+        # multi-line findings (e.g. Content/Layout Match's "Content says / Layout says / Explanation") keep their lines
         issues_html = "".join(
-            f"<li>{html.escape(label)}: {_bold_quoted(html.escape(issue))}</li>" for label, issue in info["issues"]
+            f"<li>{html.escape(label)}: {_bold_quoted(html.escape(issue)).replace(chr(10), '<br>')}</li>"
+            for label, issue in info["issues"]
         )
         figures.append(
             f'<figure class="shot-card"><div class="shot-label">{html.escape(item_id)}</div>{img_html}'
