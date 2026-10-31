@@ -37,8 +37,8 @@ MANIFEST_PATH = config.ROOT_DIR / f"deliverable-manifest-{config.ENV}.json"
 MANIFEST_ARCHIVE_DIR = config.ROOT_DIR / f".deliverable-manifest-archive-{config.ENV}"
 EVIDENCE_ASSETS_DIR = config.ROOT_DIR / f".deliverable-doc-assets-{config.ENV}"
 
-MAX_WAIT_SECONDS = 600
-POLL_SECONDS = 30
+MAX_WAIT_SECONDS = 60
+POLL_SECONDS = 5
 
 RENDER_SETTLE_MS = 800
 
@@ -289,6 +289,30 @@ def collect_run_metadata(page, deliverable_url: str, type_slug: str) -> dict:
         }
     except Exception:
         return empty
+
+
+def collect_generation_elapsed(page, case: dict, type_slug: str) -> float | None:
+    """How long a still-generating deliverable has been generating so far: karapp's execution
+    start when it can be found, else the deliverable's created_at."""
+    started_at = None
+    with contextlib.suppress(Exception):
+        execution = karapp.fetch_execution(case.get("run_id"), type_slug)
+        started_at = execution and execution.get("started_at")
+    if not started_at:
+        deliverable_id = case["deliverable_url"].rstrip("/").rsplit("/", 1)[-1]
+        with contextlib.suppress(Exception):
+            response = page.request.get(f"{config.BASE_URL}/api/deliverables/{deliverable_id}")
+            if response.ok:
+                started_at = response.json()["data"].get("created_at")
+    if not started_at:
+        return None
+    try:
+        started = datetime.fromisoformat(started_at)
+    except ValueError:
+        return None
+    if started.tzinfo is None:
+        started = started.replace(tzinfo=UTC)
+    return (datetime.now(UTC) - started).total_seconds()
 
 
 def _evidence_screenshot(page) -> Path | None:
@@ -774,9 +798,15 @@ def build_workflow_items_and_rows(cases: list[dict]) -> tuple[list[Item], list[l
             continue
 
         if status == "still_generating":
-            doesnt = f"Still generating after {MAX_WAIT_SECONDS // 60} min (may just be slow — not confirmed broken)."
+            elapsed = case.get("generation_seconds")
+            elapsed_text = f"generating for {_format_duration(elapsed)} so far" if elapsed is not None else "generation time unknown"
+            doesnt = (
+                f"Still generating after the collector's {MAX_WAIT_SECONDS}s wait ({elapsed_text}; "
+                "may just be slow — not confirmed broken)."
+            )
+            details_label = f"Still generating ({_format_duration(elapsed)})" if elapsed is not None else "Still generating"
             items.append(Item(type_label, PARTIAL, doesnt, severity="S2"))
-            rows.append([label_cell, input_used, "Still generating", "n/a", "n/a", "", doesnt, "S2", ""])
+            rows.append([label_cell, input_used, details_label, "n/a", "n/a", "", doesnt, "S2", ""])
             continue
 
         checks = case.get("checks", EMPTY_CHECKS)
@@ -1170,8 +1200,10 @@ def _revisit_worker(worker_cases: list[dict]) -> list[ReviewJob]:
                     status, checks = collect_checks(page, case["deliverable_url"], jobs)
                     case["status"] = status
                     case["checks"] = checks
+                    type_slug = TYPE_SLUG_BY_LABEL.get(case["type_label"])
+                    if status == "still_generating":
+                        case["generation_seconds"] = collect_generation_elapsed(page, case, type_slug)
                     if status == "completed":
-                        type_slug = TYPE_SLUG_BY_LABEL.get(case["type_label"])
                         case.update(collect_run_metadata(page, case["deliverable_url"], type_slug))
                         if case.get("document_path"):
                             case["grounding"] = collect_grounding(page, case["document_path"])
