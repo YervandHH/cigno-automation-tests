@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from utils.report_doc import run_claude
 
@@ -37,6 +38,11 @@ SECTION_SYSTEM_PROMPT = (
     "- SELF_CONTRADICTION: the section states two things that cannot both be true (different values for "
     "the same figure, opposite recommendations).\n"
     "- TRUNCATED: a sentence in the CONTENT TAB prose that stops mid-thought.\n"
+    '- WEAK_TITLE: the section title (after the dash in SECTION:) is a topic label ("Market growth drivers", '
+    '"Competitive landscape overview") instead of a sentence stating the section\'s point. Quote the title.\n'
+    '- MISSING_FIGURE: a figure the section relies on is shown as "n/a", "N/A", "unknown", "not '
+    'available" or left blank instead of a value or a labelled estimate. Not a cell that is genuinely not '
+    "applicable in a comparison grid (an option that has no such fee).\n"
     "- MECE_OVERLAP (not mutually exclusive): two items of the same breakdown overlap or are the same "
     'thing under two names, so ground is covered or counted twice (e.g. segments "SMEs" and "companies '
     'under 250 staff" side by side).\n'
@@ -88,7 +94,15 @@ DELIVERABLE_SYSTEM_PROMPT = (
     "- DANGLING_REFERENCE: a section refers to an analysis, option, section or figure that no section "
     'contains ("as shown in the scoring above" with no scoring anywhere).\n'
     "- BROKEN_STORYLINE: the recommendation or conclusion is not supported by, or ignores, what the "
-    "earlier sections established.\n\n"
+    "earlier sections established.\n"
+    "- ANSWER_NOT_FIRST: the deliverable makes a recommendation or decision, but the executive summary or "
+    "first section doesn't state it — the answer only appears later. Quote the recommendation where it "
+    "finally appears. Not for deliverables that make no recommendation.\n"
+    "- PLAN_MISMATCH: the plan or roadmap doesn't implement the recommended option, or a plan parameter "
+    "(budget envelope, horizon, targets, scope) has different values in different sections.\n"
+    "- OUTDATED_TIMELINE: judged against TODAY's date given with the deliverable: a plan, roadmap or "
+    'milestone starts or falls in the past, or a period called "current" or "latest" is clearly not the '
+    "most recent one.\n\n"
     "A promised part that no section covers is MECE_GAP; a specific analysis or figure referred to as if "
     "it already exists is DANGLING_REFERENCE.\n\n"
     "Do NOT flag: defects confined to a single section (another check covers those); an executive summary "
@@ -97,7 +111,7 @@ DELIVERABLE_SYSTEM_PROMPT = (
     "facts are true in the real world. When in doubt, don't flag.\n\n"
     + _FINDING_FORMAT.format(
         extra_format=(
-            "For CONTRADICTION, INCONSISTENT_ENTITY and MECE_OVERLAP give two quotes, one from each section "
+            "For CONTRADICTION, INCONSISTENT_ENTITY, MECE_OVERLAP and PLAN_MISMATCH give two quotes, one from each section "
             "involved:\n"
             'ISSUE: <CATEGORY> | "<quote from one section>" | "<quote from the other>" | <one short '
             "sentence naming both sections and the problem>\n"
@@ -118,6 +132,13 @@ _CATEGORY_LABELS = {
     "MECE_GAP": "MECE gap",
     "DANGLING_REFERENCE": "Dangling reference",
     "BROKEN_STORYLINE": "Broken storyline",
+    "WEAK_TITLE": "Label title",
+    "MISSING_FIGURE": "Missing figure",
+    "ANSWER_NOT_FIRST": "Answer not up front",
+    "PLAN_MISMATCH": "Plan doesn't follow the recommendation",
+    "OUTDATED_TIMELINE": "Outdated timeline",
+    "INPUT_CONTRADICTED": "Brief input contradicted",
+    "INPUT_IGNORED": "Brief input ignored",
 }
 
 
@@ -174,8 +195,17 @@ def review_section(tag: str, title: str, content_text: str, layout_text: str) ->
     verdict = run_claude(prompt, SECTION_SYSTEM_PROMPT, timeout=180)
     if verdict is None:
         raise CoherenceUnavailable(f"section {UNAVAILABLE_ERROR}")
-    categories = {"TECHNICAL_LEAK", "ILLOGICAL", "SELF_CONTRADICTION", "TRUNCATED", "MECE_OVERLAP", "MECE_GAP"}
-    return _parse(verdict, categories, f"{content_text}\n{layout_text}")
+    categories = {
+        "TECHNICAL_LEAK",
+        "ILLOGICAL",
+        "SELF_CONTRADICTION",
+        "TRUNCATED",
+        "WEAK_TITLE",
+        "MISSING_FIGURE",
+        "MECE_OVERLAP",
+        "MECE_GAP",
+    }
+    return _parse(verdict, categories, f"{title}\n{content_text}\n{layout_text}")
 
 
 def review_deliverable(sections: list[SectionText]) -> list[str]:
@@ -183,7 +213,8 @@ def review_deliverable(sections: list[SectionText]) -> list[str]:
     if len(sections) < 2:
         return []
     body = "\n\n".join(f"## Section {i}: {s.tag} — {s.title}\n{s.content}" for i, s in enumerate(sections, start=1))
-    prompt = f"Review this deliverable for cross-section defects.\n\n{body[:MAX_DELIVERABLE_CHARS]}"
+    today = datetime.now(UTC).date().isoformat()
+    prompt = f"Review this deliverable for cross-section defects. TODAY is {today}.\n\n{body[:MAX_DELIVERABLE_CHARS]}"
     verdict = run_claude(prompt, DELIVERABLE_SYSTEM_PROMPT, timeout=300)
     if verdict is None:
         raise CoherenceUnavailable(f"cross-section {UNAVAILABLE_ERROR}")
@@ -194,5 +225,41 @@ def review_deliverable(sections: list[SectionText]) -> list[str]:
         "MECE_GAP",
         "DANGLING_REFERENCE",
         "BROKEN_STORYLINE",
+        "ANSWER_NOT_FIRST",
+        "PLAN_MISMATCH",
+        "OUTDATED_TIMELINE",
     }
     return _parse(verdict, categories, body)
+
+
+BRIEF_SYSTEM_PROMPT = (
+    "You are checking an auto-generated consulting deliverable against the BRIEF it was generated from (the "
+    "client's request, plus any scope fields). Flag ONLY these defects:\n"
+    "- INPUT_CONTRADICTED: the deliverable alters or contradicts something the brief states — a different "
+    "figure, a different client, country, segment, product or regulation than the brief's, a scope the brief "
+    "puts out of scope treated as in scope. Quote the DELIVERABLE.\n"
+    "- INPUT_IGNORED: a load-bearing part of the brief — an expected output, a scope item, an analysis it "
+    "asks for — is not addressed anywhere in the deliverable. Quote the BRIEF wording that asks for it.\n\n"
+    "Do NOT flag: normal elaboration beyond the brief; wording or ordering choices; detail you'd have liked; "
+    "parts of the brief the deliverable covers in other words. When in doubt, don't flag.\n\n"
+    + _FINDING_FORMAT.format(extra_format="")
+)
+
+
+def review_brief(brief: str, scope: dict, sections: list[SectionText]) -> list[str]:
+    """Criteria G3 (no input contradiction) and G9 (input use): the deliverable against its own brief."""
+    sections = [s for s in sections if s.content]
+    if not brief.strip() or not sections:
+        return []
+    scope_lines = "\n".join(
+        f"- {key.replace('_', ' ')}: {', '.join(value) if isinstance(value, list) else value}"
+        for key, value in scope.items()
+    )
+    brief_text = brief + (f"\nScope fields:\n{scope_lines}" if scope_lines else "")
+    body = "\n\n".join(f"## Section {i}: {s.tag} — {s.title}\n{s.content}" for i, s in enumerate(sections, start=1))
+    body = body[:MAX_DELIVERABLE_CHARS]
+    verdict = run_claude(f"BRIEF:\n{brief_text}\n\nDELIVERABLE:\n{body}", BRIEF_SYSTEM_PROMPT, timeout=300)
+    if verdict is None:
+        raise CoherenceUnavailable(f"brief fidelity {UNAVAILABLE_ERROR}")
+    # each category quotes a different text, so each is checked against its own
+    return _parse(verdict, {"INPUT_CONTRADICTED"}, body) + _parse(verdict, {"INPUT_IGNORED"}, brief_text)

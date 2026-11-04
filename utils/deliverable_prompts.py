@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass, field
 
 
@@ -102,6 +103,15 @@ CLIENT_WEBSITES = {
     "Pictet": "pictet.com",
     "BCGE": "bcge.ch",
 }
+
+
+def brief_for_question(question: str | None) -> DatasetBrief | None:
+    """The dataset brief a manifest case was generated from — the manifest records the brief's text, not the brief."""
+    if not question:
+        return None
+    squash = lambda text: re.sub(r"\s+", " ", text).strip()  # noqa: E731
+    question = squash(question)
+    return next((b for b in DATASET_BRIEFS if squash(b.brief) == question), None)
 
 
 def briefs_for(type_slug: str) -> list[DatasetBrief]:

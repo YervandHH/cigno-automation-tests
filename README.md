@@ -42,6 +42,7 @@ tests/
       fixtures/
         sample_input_document.pdf     # upload for types with a required "Document" field
         facts/                        # per-type fact checklists used by utils/grounding.py
+        client_facts/                 # web-verified facts per brief client, used by utils/client_facts.py
   api/                    # HTTP tests — no browser
     test_health.py        # driven through utils/api_client.py
     deliverables/
@@ -62,6 +63,7 @@ utils/
   deliverable_cases.py         # pytest params shared by the UI and API runners (one random brief per type)
   language_detection.py
   grounding.py                  # source-document vs. generated-deliverable coverage check
+  client_facts.py               # client facts check: deliverable vs. web-verified client facts file
   report_doc.py                 # shared HTML-report helpers (image embedding, `claude -p` calls)
   qa_report.py / qa_report_head.html  # builds the Daily QA Report HTML (see Deliverable QA below)
   karapp.py                     # karapp (Cigno's workflow-execution backend) client — generation
@@ -125,23 +127,53 @@ Content/Layout Match or a grounding check — aren't counted as product issues. 
 report's *1.4 Checks that could not run* and kept out of the journey status and the issue history.
 
 Pass `--only-checks=key1,key2` to run only some checks: `content`, `layout`, `layout_geometry`,
-`content_layout_match`, `placeholder`, `section_coherence`, `deliverable_coherence`, `confidence`,
-`tag_title`, `subtitle`, `header`.
+`slide_rules`, `content_layout_match`, `placeholder`, `sources`, `section_coherence`, `deliverable_coherence`,
+`client_facts`, `brief_fidelity`, `confidence`, `tag_title`, `subtitle`, `header`.
 **Layout Geometry** is opt-in: it runs only when named here (or ticked in the control panel). It
 measures each slide in the browser and flags text running past the slide edge (cut off), two visible
 text boxes or tables whose text overlaps, and charts with axes and labels but nothing plotted.
 
-**Section Coherence** and **Cross-Section Coherence** are opt-in too (AI judges, not yet calibrated
-against hand-labelled runs). Section Coherence reviews each section's Content and Layout text for
+**Section Coherence** and **Cross-Section Coherence** run by default since 2026-11-03 (they were
+opt-in before; still AI judges not calibrated against hand-labelled runs). Section Coherence reviews each section's Content and Layout text for
 pipeline internals leaking into client-facing text (raw JSON, markdown/code syntax, template
 variables, agent names, the agent talking about itself), illogical statements, self-contradictions,
 cut-off sentences and MECE breaks within the section (overlapping items in a list, framework or
-table, or a breakdown the section promises but only partly delivers). Cross-Section Coherence reads all sections together for contradictions
+table, or a breakdown the section promises but only partly delivers), titles that are topic labels
+rather than a statement of the point, and figures shown as "n/a" or left blank. Cross-Section Coherence reads all sections together for contradictions
 between sections, inconsistently named entities, MECE breaks (sections or breakdown items that
 overlap, or a scope the deliverable promises that its sections don't fully cover), references to
-analyses that aren't there, and a conclusion that doesn't follow from the earlier sections. Every finding must
+analyses that aren't there, a conclusion that doesn't follow from the earlier sections, a recommendation
+that isn't stated up front, a plan that doesn't implement the recommended option (or changes its
+parameters), and plans or "latest" periods already in the past. Every finding must
 quote the offending text verbatim; findings whose quotes can't be found in the text are dropped.
 Both count toward the workflow table's *Content quality*.
+
+**Client Facts** runs by default. Each brief's client (UBS, Pictet, Euronext, …) has a facts file in
+`tests/ui/deliverables/fixtures/client_facts/`: 12–20 current facts (ownership, leadership, structure,
+latest reported figures, recent corporate events), each researched with web search from an official
+source and stored with its URL and as-of period. The check reads all sections together and flags a
+statement about the client that contradicts a listed fact, or an older value presented as the latest
+one; statements the file doesn't cover aren't judged. A facts file older than 30 days is re-researched
+before the review (a few minutes per client); `scripts/refresh_client_facts.py` does the same on demand
+(`--all`, or name clients). Custom-workflow cases have no brief client and are skipped.
+
+**Brief Fidelity** reads the whole deliverable against the brief it was generated from (plus the dataset
+brief's scope fields) and flags anything the brief states that the deliverable alters or contradicts, and
+load-bearing parts of the brief it never addresses.
+
+**Sources** flags a section that states figures but cites nothing (no citation and an empty sources box), a
+source listed twice or with no name, an empty sources box on a section that does cite sources, and — for
+document-based types — an uploaded document that no section lists. Once per deliverable it also clicks the
+first source and flags a link that answers 404, 410 or 5xx (bot walls like 403 aren't judged).
+
+**Slide Rules** are DOM checks on the rendered slides: the slide title makes the same point as the section
+title (most of its words come from the section title and subtitle, and it has no figure the section
+doesn't — the HPO template shortens titles, so an exact match isn't required), page numbers count up by
+one within a section, slide titles and sources lines aren't shrunk below the deliverable's usual size for
+them, and text contrasts with the fill behind it (at least 3:1). Placeholder Text also catches designer
+placeholders (`Column 1`, `[Series 2]`, `[Player]`), placeholder chart labels and figures left as "not
+supplied in brief", "TBD" or "[insert …]"; Tag/Title flags titles of 40 words or more, and Subtitle flags a
+subtitle that repeats the title.
 
 Pass `--strict-content-layout` to make the Content/Layout Match check stricter. By default it only
 flags a layout that's about a different topic than its Content tab. With the flag it also flags

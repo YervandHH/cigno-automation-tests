@@ -14,6 +14,9 @@ CHAT_RESULTS_ASSETS_DIR = config.ROOT_DIR / f".chat-results-assets-{config.ENV}"
 CLAUDE_BIN = shutil.which("claude") or "/opt/homebrew/bin/claude"
 CLAUDE_AVAILABLE = Path(CLAUDE_BIN).exists()
 CLAUDE_DISALLOWED_TOOLS = "Bash,Edit,Write,WebFetch,WebSearch,Agent,Artifact,NotebookEdit"
+# allow_web=True (client facts research only): web search and page fetches allowed, everything else still off
+CLAUDE_WEB_TOOLS = "WebSearch,WebFetch"
+CLAUDE_DISALLOWED_TOOLS_WEB = "Bash,Edit,Write,Agent,Artifact,NotebookEdit"
 
 # Claude's issue sentences quote the exact offending phrase(s) verbatim (see
 # CONTENT_LAYOUT_MATCH_STRICT_SYSTEM_PROMPT and VISION_SYSTEM_PROMPT) — bolding those quoted spans
@@ -27,7 +30,14 @@ def _bold_quoted(escaped_text: str) -> str:
     return _QUOTED_SPAN_RE.sub(lambda m: f"<b>{m.group(0)}</b>", escaped_text)
 
 
-def run_claude(prompt: str, system_prompt: str, input_text: str | None = None, timeout: int = 120) -> str | None:
+def run_claude(
+    prompt: str, system_prompt: str, input_text: str | None = None, timeout: int = 120, allow_web: bool = False
+) -> str | None:
+    tool_args = (
+        ["--allowedTools", CLAUDE_WEB_TOOLS, "--disallowedTools", CLAUDE_DISALLOWED_TOOLS_WEB]
+        if allow_web
+        else ["--disallowedTools", CLAUDE_DISALLOWED_TOOLS]
+    )
     try:
         result = subprocess.run(
             [
@@ -41,8 +51,7 @@ def run_claude(prompt: str, system_prompt: str, input_text: str | None = None, t
                 "--output-format",
                 "text",
                 "--no-session-persistence",
-                "--disallowedTools",
-                CLAUDE_DISALLOWED_TOOLS,
+                *tool_args,
             ],
             input=input_text,
             cwd=config.ROOT_DIR,

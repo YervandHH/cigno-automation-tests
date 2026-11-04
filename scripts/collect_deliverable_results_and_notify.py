@@ -13,11 +13,13 @@ from collections import Counter
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 from urllib.parse import urlparse
 
-from utils import config, content_coherence, grounding, jira, karapp, qa_report
+from utils import client_facts, config, content_coherence, grounding, jira, karapp, qa_report
 from utils.browser_session import authenticated_page
+from utils.deliverable_prompts import brief_for_question
 from utils.deliverable_types import DELIVERABLE_TYPES
 from utils.qa_report import BROKEN, NOT_TESTED, PARTIAL, WORKS, Item
 from utils.report_doc import (
@@ -56,16 +58,14 @@ VISION_SYSTEM_PROMPT = (
     "You are reviewing a screenshot of one section of an auto-generated business "
     "slide/report layout for visual defects. Report ONLY genuine visual problems: text "
     "overlapping or colliding with other text/shapes, visibly empty content boxes, text "
-    "cut off or spilling outside its container, garbled or misaligned elements. Do NOT "
-    "flag a long title truncated with an ellipsis (…) — that's expected, correct handling "
-    "for a title that doesn't fit its box, not a defect. Do NOT flag a competitor/company "
+    "cut off or spilling outside its container, garbled or misaligned elements. A title "
+    "truncated with an ellipsis (…) IS a defect: titles must be shortened to fit, never cut. "
+    "This applies to the slide's own text only — the layout-template buttons above the slide (e.g. "
+    '"HPO / Frame…", "Current layout") are app chrome. '
+    "Do NOT flag a competitor/company "
     "logo tile showing an abbreviated name or initials instead of the full company name — "
     "logos aren't required to spell out the full name (confirmed false positives, manual "
-    'review 2026-09-06). Do NOT flag a "CLIENT LOGO" (or similarly-labeled) tile for '
-    "showing an empty/unfilled placeholder instead of an actual logo image — this test "
-    "environment's sample clients have no real logo asset uploaded, so an empty logo "
-    "placeholder is expected here, not a rendering defect (confirmed false positives across "
-    "many deliverables, manual review 2026-09-09). Do NOT flag a column header that appears "
+    "review 2026-09-06). Do NOT flag a column header that appears "
     "to overlap or sit oddly against a decorative divider/arrow shape directly beneath it — "
     "that divider is an intentional design element of the template, not a collision "
     "(confirmed false positives, manual review 2026-09-09). Do NOT flag a text/description "
@@ -86,7 +86,12 @@ VISION_SYSTEM_PROMPT = (
     "shape or its label (e.g. a curved arc/connector) for being cut off by the section's bottom "
     "boundary — some decorative elements are intentionally allowed to extend past the visible "
     "edge (confirmed false positive, manual review 2026-09-15; AI Strategy / \"Use Case "
-    "Deep-dive\"). Do NOT flag icon tiles or similar decorative elements for straddling the "
+    "Deep-dive\"). On a matrix, quadrant, scoring grid or rating chart, DO flag it when it "
+    "doesn't differentiate: every option carries the same rating or score, or all points sit "
+    "bunched in one spot so nothing is ranked; and DO flag a colour that contradicts its label "
+    "(e.g. a high-risk or low-score item shown in green). On a chart, DO flag a bar or segment the "
+    "chart's own labels promise but that isn't drawn, duplicated axis ticks or categories, and cut-off data "
+    "labels. Do NOT flag icon tiles or similar decorative elements for straddling the "
     "boundary between two adjacent colored quadrant/section boxes — icons intentionally "
     "spanning both halves is a template design choice, not a collision (confirmed false "
     "positive, manual review 2026-09-15; Product Strategy / \"Option Deep-dive\"). Ignore "
@@ -101,10 +106,14 @@ CHECK_ORDER = [
     ("Content Tab", "content"),
     ("Layout Tab", "layout"),
     ("Layout Geometry", "layout_geometry"),
+    ("Slide Rules", "slide_rules"),
     ("Content/Layout Match", "content_layout_match"),
     ("Placeholder Text", "placeholder"),
+    ("Sources", "sources"),
     ("Section Coherence", "section_coherence"),
     ("Cross-Section Coherence", "deliverable_coherence"),
+    ("Client Facts", "client_facts"),
+    ("Brief Fidelity", "brief_fidelity"),
     ("Confidence Grade", "confidence"),
     ("Tag/Title", "tag_title"),
     ("Subtitle", "subtitle"),
@@ -117,8 +126,16 @@ CHECK_ORDER = [
 ONLY_CHECKS: set[str] | None = None
 # Left out unless named in --only-checks. Layout Geometry (DOM-measured text overflow/overlap + empty-chart pixel
 # check) hasn't been vetted against real runs the way the other checks have, so it doesn't run by default.
-# The two coherence reviews are AI judges that haven't been calibrated against hand-labelled runs yet either.
-OPT_IN_CHECKS = {"layout_geometry", "section_coherence", "deliverable_coherence"}
+# The two coherence reviews used to be opt-in too; they run by default since 2026-11-03, when several criteria of the
+# Agent QA Lifecycle doc (C1, C4, C17, A2, A6) were added to their prompts.
+OPT_IN_CHECKS = {"layout_geometry"}
+# C1: the doc asks for action titles of ~15 words; generated titles routinely run 20+, and a cap that low flagged
+# nearly every section (2026-11-03), so only a runaway title of this many words or more is reported.
+TITLE_FAIL_WORDS = 40
+# B15: share of the slide title's words that must come from the section title and subtitle.
+TITLE_FIDELITY_MIN_SHARE = 0.5
+# B2: a title or sources box below this share of the deliverable's usual size for it counts as shrunk.
+FONT_SHRINK_RATIO = 0.9
 # Set from --strict-content-layout. Off (the default), Content/Layout Match only flags a layout
 # that's about a different topic than its content; on, it also flags contradicted facts,
 # hallucinated claims and a changed main point/conclusion.
@@ -144,10 +161,14 @@ EMPTY_CHECKS = {
     "content": [],
     "layout": [],
     "layout_geometry": [],
+    "slide_rules": [],
     "content_layout_match": [],
     "placeholder": [],
+    "sources": [],
     "section_coherence": [],
     "deliverable_coherence": [],
+    "client_facts": [],
+    "brief_fidelity": [],
     "confidence": [],
     "tag_title": [],
     "subtitle": [],
@@ -174,10 +195,14 @@ PER_SECTION_CHECK_KEYS = (
     "content",
     "layout",
     "layout_geometry",
+    "slide_rules",
     "content_layout_match",
     "placeholder",
+    "sources",
     "section_coherence",
     "deliverable_coherence",
+    "client_facts",
+    "brief_fidelity",
     "confidence",
     "tag_title",
     "subtitle",
@@ -200,7 +225,7 @@ def load_manifest(path: Path | None = None) -> tuple[list[dict], Path] | None:
     return data["cases"], archive_path
 
 
-def collect_checks(page, deliverable_url: str, jobs: list["ReviewJob"]) -> tuple[str, dict]:
+def collect_checks(page, deliverable_url: str, jobs: list["ReviewJob"], case_info: dict | None = None) -> tuple[str, dict]:
     page.goto(deliverable_url)
     with contextlib.suppress(Exception):
         page.wait_for_selector(".storyline-section, button:has-text('Cancel generation')", timeout=60_000)
@@ -209,7 +234,7 @@ def collect_checks(page, deliverable_url: str, jobs: list["ReviewJob"]) -> tuple
     deadline = time.monotonic() + MAX_WAIT_SECONDS
     while time.monotonic() < deadline:
         if not page.get_by_role("button", name="Cancel generation").is_visible():
-            return "completed", check_sections(page, jobs)
+            return "completed", check_sections(page, jobs, case_info)
         page.wait_for_timeout(POLL_SECONDS * 1000)
 
     return "still_generating", _new_checks()
@@ -382,7 +407,7 @@ class ReviewJob:
     """A deferred run_claude() review, with all Playwright-sourced inputs already captured so it
     can execute from a worker thread with no further interaction with the page/section."""
 
-    kind: str  # "visual", "content_layout_match", "section_coherence" or "deliverable_coherence"
+    kind: str  # "visual", "content_layout_match", "section_coherence", "deliverable_coherence", "client_facts", "brief_fidelity"
     checks: dict  # the owning case's checks dict — mutated in place once the review completes
     tag: str
     screenshot_path: Path | None = None
@@ -391,7 +416,10 @@ class ReviewJob:
     source_titles: list[str] | None = None  # content_layout_match only
     content_text: str = ""
     layout_text: str = ""
-    sections: list[content_coherence.SectionText] | None = None  # deliverable_coherence only
+    sections: list[content_coherence.SectionText] | None = None  # deliverable_coherence / client_facts only
+    client: str = ""  # client_facts only
+    brief: str = ""  # brief_fidelity only
+    scope: dict | None = None  # brief_fidelity only
 
 
 HEARTBEAT_SECONDS = 60
@@ -417,11 +445,17 @@ def _run_review_job(job: ReviewJob) -> list[tuple[str, tuple]]:
         if job.kind == "deliverable_coherence":
             issues = content_coherence.review_deliverable(job.sections or [])
             return [("deliverable_coherence", (job.tag, issue, None)) for issue in issues]
+        if job.kind == "brief_fidelity":
+            issues = content_coherence.review_brief(job.brief, job.scope or {}, job.sections or [])
+            return [("brief_fidelity", (job.tag, issue, None)) for issue in issues]
+        if job.kind == "client_facts":
+            issues = client_facts.review(job.client, job.sections or [])
+            return [("client_facts", (job.tag, issue, None)) for issue in issues]
         issue = review_content_layout_match(
             job.title, job.subtitle, job.content_text, job.source_titles or [], job.layout_text
         )
         return [("content_layout_match", (job.tag, issue, job.screenshot_path))] if issue else []
-    except (ReviewUnavailable, content_coherence.CoherenceUnavailable) as e:
+    except (ReviewUnavailable, content_coherence.CoherenceUnavailable, client_facts.ClientFactsUnavailable) as e:
         return [("infra_errors", (job.tag, str(e)))]
     except Exception as e:
         print(f"{job.tag}: {job.kind} review failed — {type(e).__name__}: {e}", file=sys.stderr)
@@ -462,6 +496,34 @@ def run_review_jobs(jobs: list[ReviewJob]) -> None:
             job.checks[key].append(entry)
 
 
+def refresh_stale_client_facts(jobs: list[ReviewJob]) -> None:
+    """Re-research (with web search) the facts file of every client this run's Client Facts jobs need, when it is
+    missing or older than client_facts.MAX_AGE_DAYS. A failed refresh keeps the old file; with no file at all, that
+    client's jobs report an infra error instead of a silent pass."""
+    clients = sorted({j.client for j in jobs if j.kind == "client_facts"})
+    stale = [c for c in clients if client_facts.is_stale(client_facts.load(c))]
+    if not stale:
+        return
+    _log(f"Client facts: researching {len(stale)} stale or missing file(s) with web search — {', '.join(stale)}")
+
+    def refresh(client: str) -> str | None:
+        try:
+            client_facts.refresh(client)
+        except client_facts.ClientFactsUnavailable as e:
+            return str(e)
+        return None
+
+    with ThreadPoolExecutor(max_workers=min(3, len(stale))) as executor:
+        errors = dict(zip(stale, executor.map(refresh, stale), strict=True))
+    for client, error in errors.items():
+        if error:
+            print(error, file=sys.stderr)
+        if client_facts.load(client) is None:
+            for job in [j for j in jobs if j.kind == "client_facts" and j.client == client]:
+                job.checks["infra_errors"].append((job.tag, error or client_facts.RESEARCH_FAILED_ERROR))
+                jobs.remove(job)
+
+
 def _discard_stale_all_pass_screenshots(cases: list[dict]) -> None:
     """A case's "all clear" full-page screenshot is captured speculatively in check_sections(),
     before its deferred visual-review/content-layout-match jobs have run. Call this once those
@@ -474,11 +536,24 @@ def _discard_stale_all_pass_screenshots(cases: list[dict]) -> None:
 
 
 def _check_one_section(
-    section, checks: dict, jobs: list[ReviewJob], section_texts: list[content_coherence.SectionText]
+    section,
+    checks: dict,
+    jobs: list[ReviewJob],
+    section_texts: list[content_coherence.SectionText],
+    deck: "DeckRecord",
 ) -> None:
+    from pages.deliverable_page import FIGURE_RE, UNFILLED_FIGURE_RE, _is_placeholder_text
+
     tag = section.tag
+    title = section.title
     tag_missing_issue = section.tag_missing_issue() if _check_enabled("tag_title") else None
     tag_title_issue = section.tag_title_issue() if _check_enabled("tag_title") else None
+    title_length_issue = None
+    if _check_enabled("tag_title") and len(title.split()) >= TITLE_FAIL_WORDS:
+        title_length_issue = (
+            f"Title runs {len(title.split())} words ({TITLE_FAIL_WORDS} or more) — a paragraph used as a title, not "
+            "an action title."
+        )
     confidence_issue = section.confidence_issue() if _check_enabled("confidence") else None
     confidence_comment_issue = section.confidence_comment_issue() if _check_enabled("confidence") else None
     subtitle_issue = section.subtitle_issue() if _check_enabled("subtitle") else None
@@ -498,15 +573,76 @@ def _check_one_section(
     want_visual_review = _check_enabled("layout") and CLAUDE_AVAILABLE and has_layout_content
 
     content_text = layout_text = ""
-    if CLAUDE_AVAILABLE and any(
-        _check_enabled(key) for key in ("content_layout_match", "section_coherence", "deliverable_coherence")
+    if any(_check_enabled(key) for key in ("placeholder", "sources", "slide_rules")) or (
+        CLAUDE_AVAILABLE
+        and any(
+            _check_enabled(key)
+            for key in (
+                "content_layout_match",
+                "section_coherence",
+                "deliverable_coherence",
+                "client_facts",
+                "brief_fidelity",
+            )
+        )
     ):
         content_text = section.content_text()
         layout_text = section.layout_text()
-    want_match_review = _check_enabled("content_layout_match") and bool(content_text and layout_text)
+    want_match_review = _check_enabled("content_layout_match") and CLAUDE_AVAILABLE and bool(content_text and layout_text)
     want_coherence_review = _check_enabled("section_coherence") and bool(content_text or layout_text)
-    if _check_enabled("deliverable_coherence") and content_text:
-        section_texts.append(content_coherence.SectionText(tag=tag, title=section.title, content=content_text))
+    if (
+        any(_check_enabled(key) for key in ("deliverable_coherence", "client_facts", "brief_fidelity"))
+        and content_text
+    ):
+        section_texts.append(content_coherence.SectionText(tag=tag, title=title, content=content_text))
+
+    slides = section.slide_facts() if any(_check_enabled(k) for k in ("placeholder", "sources", "slide_rules")) else []
+    citations = section.citation_count() if (_check_enabled("sources") or want_match_review) else 0
+    source_rows = section.source_rows() if citations else []
+    source_titles = list(dict.fromkeys(row for row in source_rows if row))
+
+    if _check_enabled("placeholder"):
+        # C4: a figure left as "not supplied in brief" / "TBD" / "[insert …]"; B10/B12: placeholder chart labels
+        for match in dict.fromkeys(m.group(0) for m in UNFILLED_FIGURE_RE.finditer(f"{content_text}\n{layout_text}")):
+            placeholder_issues.append(f'Unfilled figure: "{match}" where a value or a labelled estimate belongs.')
+        for label in dict.fromkeys(t for slide in slides for t in slide["chartTexts"] if _is_placeholder_text(t)):
+            placeholder_issues.append(f'Chart shows a placeholder label ("{label}").')
+
+    sources_issues: list[str] = []
+    if _check_enabled("sources"):
+        # D7: the same source listed twice, or a row with no readable name
+        repeated = [title for title, n in Counter(r for r in source_rows if r).items() if n > 1]
+        sources_issues += [f'Source listed more than once in the sources panel ("{title[:80]}").' for title in repeated]
+        if any(not row for row in source_rows):
+            sources_issues.append("A source in the sources panel has no name.")
+        source_boxes = [box for slide in slides for box in slide["sources"]]
+        # D6: an empty source box on a section that does cite sources, or a stray mark where the sources belong
+        if citations and source_boxes and not any(re.search(r"\w", box["text"]) for box in source_boxes):
+            sources_issues.append("The slide's sources box is empty although the section cites sources.")
+        if any(box["text"] and not re.search(r"\w", box["text"]) for box in source_boxes):
+            sources_issues.append("Stray mark in the slide's sources box instead of a source.")
+        # D1: figures with no source anywhere — no citation in the content and nothing in the slide's sources box
+        if (
+            has_layout_content
+            and slides
+            and FIGURE_RE.search(content_text)
+            and not citations
+            and not any(re.search(r"\w", box["text"]) for box in source_boxes)
+        ):
+            sources_issues.append("Section states figures but cites no source (no citations, empty sources box).")
+        deck.source_names += source_titles + [box["text"] for box in source_boxes]
+        if citations and deck.click_section is None:
+            deck.click_section = section
+
+    slide_issues: list[str] = []
+    if _check_enabled("slide_rules") and slides:
+        slide_issues += _title_fidelity_issues(slides[0], title, section.subtitle, content_text)
+        slide_issues += _pagination_issues(slides)
+        for number, slide in enumerate(slides, start=1):
+            where = f" on slide {number}" if len(slides) > 1 else ""
+            for low in slide["lowContrast"]:
+                slide_issues.append(f'Low contrast{where}: "{low["text"]}" reads at {low["ratio"]}:1 against its fill.')
+        deck.slides.append((tag, slides))
 
     # One shared screenshot covers the DOM-detected layout issues (if any), the visual review
     # job, and the content/layout-match job — all three want the same "section on its Layout
@@ -515,6 +651,8 @@ def _check_one_section(
         layout_issues
         or geometry_issues
         or placeholder_issues
+        or slide_issues
+        or sources_issues
         or want_visual_review
         or want_match_review
         or want_coherence_review
@@ -530,9 +668,9 @@ def _check_one_section(
                 checks=checks,
                 tag=tag,
                 screenshot_path=layout_screenshot,
-                title=section.title,
+                title=title,
                 subtitle=section.subtitle,
-                source_titles=section.source_titles(),
+                source_titles=source_titles,
                 content_text=content_text,
                 layout_text=layout_text,
             )
@@ -544,7 +682,7 @@ def _check_one_section(
                 checks=checks,
                 tag=tag,
                 screenshot_path=layout_screenshot,
-                title=section.title,
+                title=title,
                 content_text=content_text,
                 layout_text=layout_text,
             )
@@ -563,6 +701,12 @@ def _check_one_section(
     for issue in placeholder_issues:
         checks["placeholder"].append((tag, issue, layout_screenshot))
 
+    for issue in _dedupe_issues(slide_issues):
+        checks["slide_rules"].append((tag, issue, layout_screenshot))
+
+    for issue in sources_issues:
+        checks["sources"].append((tag, issue, layout_screenshot))
+
     metadata_screenshot = None
     if (tag_title_issue or confidence_issue or subtitle_issue) and not (content_issues or layout_issues):
         metadata_screenshot = screenshot_section(section, show=None)
@@ -571,6 +715,8 @@ def _check_one_section(
         checks["tag_title"].append((tag, tag_title_issue, metadata_screenshot))
     if tag_missing_issue:
         checks["tag_title"].append((tag, tag_missing_issue, None))
+    if title_length_issue:
+        checks["tag_title"].append((tag, title_length_issue, None))
     if confidence_issue:
         checks["confidence"].append((tag, confidence_issue, metadata_screenshot))
     if confidence_comment_issue:
@@ -579,9 +725,112 @@ def _check_one_section(
         checks["subtitle"].append((tag, subtitle_issue, metadata_screenshot))
 
 
-def check_sections(page, jobs: list[ReviewJob]) -> dict:
+# Words too common to say whether a slide title and a section title make the same point.
+_TITLE_STOPWORDS = {
+    "with", "from", "that", "this", "into", "across", "their", "will", "than", "over", "under", "between",
+    "while", "which", "where", "each", "only", "most", "more", "versus", "against", "through", "should", "must",
+}  # fmt: skip
+_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) >= 4 and w not in _TITLE_STOPWORDS}
+
+
+def _numbers(text: str) -> set[str]:
+    """Numbers as values, so "2.0" and "2", or "1,500" and "1500", count as the same figure."""
+    out = set()
+    for raw in _NUMBER_RE.findall(text):
+        try:
+            out.add(f"{float(raw.replace(',', '')):g}")
+        except ValueError:
+            out.add(raw)
+    return out
+
+
+def _title_fidelity_issues(first_slide: dict, title: str, subtitle: str, content_text: str) -> list[str]:
+    """B15: the slide's title box makes the same point as the section header. On the HPO template the slide title is a
+    shortened section title followed by a shortened subtitle (confirmed 2026-11-03), so an exact match would fail every
+    section: instead most of its words must come from the section's title and subtitle, and every number in it must
+    appear in the section."""
+    header = first_slide.get("header")
+    if not header or not header["text"]:
+        return []
+    issues = []
+    words = _words(header["text"])
+    shared = words & _words(f"{title} {subtitle}")
+    if words and len(shared) / len(words) < TITLE_FIDELITY_MIN_SHARE:
+        issues.append(f'Slide title "{header["text"][:90]}" doesn\'t match the section title "{title[:90]}".')
+    extra = _numbers(header["text"]) - _numbers(f"{title} {subtitle} {content_text}")
+    if extra:
+        issues.append(f'Slide title "{header["text"][:90]}" has figures the section doesn\'t: {", ".join(sorted(extra))}.')
+    return issues
+
+
+_PAGE_NUMBER_RES = (
+    re.compile(r"(?:seite|page|slide|folie)\s*(\d{1,3})\s*$", re.IGNORECASE),
+    re.compile(r"^\s*(\d{1,3})\s*(?:/|of|von)\s*(\d{1,3})\s*$", re.IGNORECASE),
+)
+
+
+def _pagination_issues(slides: list[dict]) -> list[str]:
+    """B17: page numbers on a section's slides count up by one, and an "N / M" number never exceeds its total. Each
+    section's slides are numbered on their own ("Seite 01" on every first slide, confirmed 2026-11-03)."""
+    found = []
+    for slide in slides:
+        number = total = None
+        for text in slide["pageTexts"]:
+            for pattern in _PAGE_NUMBER_RES:
+                if m := pattern.search(text):
+                    number = int(m.group(1))
+                    total = int(m.group(2)) if m.lastindex and m.lastindex > 1 else None
+                    break
+            if number is not None:
+                break
+        found.append((number, total))
+    numbered = [(i, n, t) for i, (n, t) in enumerate(found, start=1) if n is not None]
+    issues = [f"Slide {i} is numbered {n} of {t}." for i, n, t in numbered if t is not None and n > t]
+    for (i1, n1, _), (i2, n2, _) in pairwise(numbered):
+        if n2 - n1 != i2 - i1:
+            issues.append(f"Page numbers jump from {n1} on slide {i1} to {n2} on slide {i2}.")
+    return issues
+
+
+@dataclass
+class DeckRecord:
+    """What check_sections() gathers across sections for the deliverable-level checks."""
+
+    slides: list[tuple[str, list[dict]]]  # (section tag, its slide facts)
+    source_names: list[str]  # every source title and sources-box text, for D3
+    click_section: object | None = None  # first section with citations, for the D2 click-through
+
+
+def _font_shrink_issues(deck: DeckRecord) -> list[tuple[str, str]]:
+    """B2: slide titles and sources keep the template's font size. The template's size isn't readable from the page,
+    so the most common size across the deliverable's slides stands in for it; a box well below it was shrunk to fit."""
+    issues = []
+    for role, label in (("header", "Slide title"), ("sources", "Sources line")):
+        sizes = [
+            (tag, number, box["font"])
+            for tag, slides in deck.slides
+            for number, slide in enumerate(slides, start=1)
+            for box in ([slide["header"]] if role == "header" and slide["header"] else slide.get(role) or [])
+            if role != "header" or box
+        ]
+        sizes = [(tag, number, size) for tag, number, size in sizes if size]
+        if len(sizes) < 3:
+            continue
+        usual = Counter(size for _, _, size in sizes).most_common(1)[0][0]
+        for tag, number, size in sizes:
+            if size < usual * FONT_SHRINK_RATIO:
+                issues.append((tag, f"{label} on slide {number} is set at {size:g}px, smaller than the usual {usual:g}px — shrunk to fit instead of shortened."))
+    return issues
+
+
+def check_sections(page, jobs: list[ReviewJob], case_info: dict | None = None) -> dict:
     from pages.deliverable_page import DeliverablePage
 
+    case_info = case_info or {}
     checks = _new_checks()
 
     deliverable_page = DeliverablePage(page)
@@ -594,9 +843,10 @@ def check_sections(page, jobs: list[ReviewJob]) -> dict:
 
     section_error_key = next((key for _, key in CHECK_ORDER if _check_enabled(key)), "content")
     section_texts: list[content_coherence.SectionText] = []
+    deck = DeckRecord(slides=[], source_names=[])
     for index, section in enumerate(deliverable_page.sections(), start=1):
         try:
-            _check_one_section(section, checks, jobs, section_texts)
+            _check_one_section(section, checks, jobs, section_texts, deck)
         except Exception as e:
             try:
                 tag = section.tag
@@ -606,13 +856,58 @@ def check_sections(page, jobs: list[ReviewJob]) -> dict:
                 (tag, f"Section check failed: {type(e).__name__}: {str(e).splitlines()[0][:200]}", None)
             )
 
-    if section_texts:
+    if _check_enabled("slide_rules"):
+        for tag, issue in _font_shrink_issues(deck):
+            checks["slide_rules"].append((tag, issue, None))
+
+    if _check_enabled("sources"):
+        document_path = case_info.get("document_path")
+        if document_path:
+            # D3: the uploaded document shows up among the deliverable's sources
+            stem = Path(document_path).stem.lower()
+            if not any(stem in name.lower() or "input document" in name.lower() for name in deck.source_names):
+                checks["sources"].append(
+                    (WHOLE_DELIVERABLE_PSEUDO_TAG, f'The uploaded document "{Path(document_path).name}" isn\'t listed in any section\'s sources.', None)
+                )
+        if deck.click_section is not None:
+            # D2: one click per deliverable — opening a source works
+            try:
+                issue = deck.click_section.source_click_issue()
+            except Exception as e:
+                issue = f"Source click-through check failed: {type(e).__name__}: {str(e).splitlines()[0][:200]}"
+            if issue:
+                checks["sources"].append((deck.click_section.tag, issue, None))
+
+    if section_texts and _check_enabled("deliverable_coherence"):
         jobs.append(
             ReviewJob(
                 kind="deliverable_coherence",
                 checks=checks,
                 tag=WHOLE_DELIVERABLE_PSEUDO_TAG,
                 sections=section_texts,
+            )
+        )
+    client = case_info.get("client")
+    if section_texts and client and _check_enabled("client_facts"):
+        jobs.append(
+            ReviewJob(
+                kind="client_facts",
+                checks=checks,
+                tag=WHOLE_DELIVERABLE_PSEUDO_TAG,
+                sections=section_texts,
+                client=client,
+            )
+        )
+    brief = case_info.get("brief")
+    if section_texts and brief and _check_enabled("brief_fidelity"):
+        jobs.append(
+            ReviewJob(
+                kind="brief_fidelity",
+                checks=checks,
+                tag=WHOLE_DELIVERABLE_PSEUDO_TAG,
+                sections=section_texts,
+                brief=brief,
+                scope=case_info.get("scope") or {},
             )
         )
 
@@ -857,6 +1152,20 @@ _WHAT_WAS_TESTED = {
         "Verify no two visible text boxes overlap each other (measured from the rendered text, not the DOM boxes)",
         "Verify no chart image is empty (axes and labels but no plotted data)",
     ],
+    "slide_rules": [
+        "Verify the slide's title makes the same point as the section title: most of its words come from the "
+        "section title and subtitle, and it has no figure the section doesn't",
+        "Verify page numbers on a section's slides count up by one and never exceed their total",
+        "Verify slide titles and sources lines aren't shrunk below the deliverable's usual font size for them",
+        "Verify slide text contrasts with the fill behind it (at least 3:1)",
+    ],
+    "sources": [
+        "Verify a section that states figures cites a source (a citation or a filled sources box)",
+        "Verify no source is listed twice in a section's sources panel and every source has a name",
+        "Verify the slide's sources box isn't empty when the section cites sources, and holds no stray mark",
+        "Verify the uploaded document appears in the deliverable's sources (document-based types)",
+        "Click one source per deliverable and verify it opens (a 404, 410 or 5xx answer is a broken link)",
+    ],
     "content_layout_match": [
         "Verify (via AI text review) the Layout tab talks about the same high-level topic "
         "as the whole section: its title, subtitle, Content tab body and source titles",
@@ -874,7 +1183,9 @@ _WHAT_WAS_TESTED = {
         'Verify the title isn\'t unfilled template boilerplate (e.g. "Section title", '
         '"Untitled")',
         "Verify no text or bullet-list box in the layout still shows unfilled placeholder "
-        'text (e.g. "Click to add text", "Lorem ipsum")',
+        'text (e.g. "Click to add text", "Lorem ipsum", "Column 1", "[Series 2]", "[Player]")',
+        'Verify no figure is left as "not supplied in brief", "unverified estimate", "TBD" or "[insert …]", and no '
+        "chart shows a placeholder label",
     ],
     "section_coherence": [
         "Verify (via AI text review of each section's Content and Layout tabs) no pipeline internals leaked "
@@ -882,6 +1193,8 @@ _WHAT_WAS_TESTED = {
         "the agent talking about itself or its instructions, error messages",
         "Verify each section makes logical sense: no conclusions that don't follow, no figures impossible on "
         "their face, no self-contradictions, no prose sentences cut off mid-thought",
+        "Verify the section title states the section's point rather than a topic label, and no figure the "
+        'section relies on is shown as "n/a" or left blank',
         "Every finding must quote the offending text verbatim — findings whose quote isn't in the section are "
         "discarded",
     ],
@@ -890,8 +1203,26 @@ _WHAT_WAS_TESTED = {
         "figures, dates, assessments or recommendations",
         "Verify entities are named consistently, sections don't duplicate each other, nothing refers to an "
         "analysis that isn't there, and the conclusion follows from the earlier sections",
+        "Verify the recommendation is stated up front, the plan implements the recommended option with the same "
+        "parameters throughout, and no plan or 'latest' period is already in the past",
         "Every finding must quote the offending text verbatim — findings whose quotes aren't in the "
         "deliverable are discarded",
+    ],
+    "client_facts": [
+        "Verify (via AI text review of all sections together) the deliverable's statements about the client "
+        "(ownership, leadership, structure, latest reported figures, recent corporate events) agree with the "
+        "client's facts file — current facts researched with web search from official sources, re-researched "
+        f"once older than {client_facts.MAX_AGE_DAYS} days",
+        "Flag a wrong fact, or an older value presented as the latest one; statements the facts file doesn't "
+        "cover aren't judged",
+        "Every finding must quote the offending text verbatim and names the verified fact and its source",
+    ],
+    "brief_fidelity": [
+        "Verify (via AI text review of all sections against the brief and its scope fields) the deliverable "
+        "doesn't alter or contradict anything the brief states",
+        "Verify every load-bearing part of the brief (an expected output, a scope item, a requested analysis) "
+        "is addressed somewhere",
+        "Every finding must quote its evidence verbatim (the deliverable, or the brief for an ignored input)",
     ],
     "confidence": [
         "Verify the section has an AI confidence grade",
@@ -900,8 +1231,12 @@ _WHAT_WAS_TESTED = {
     "tag_title": [
         'Verify the section shows its type tag (e.g. "Market Sizing")',
         "Verify the section's title is distinct from its tag, not left unset",
+        f"Verify the title is shorter than {TITLE_FAIL_WORDS} words",
     ],
-    "subtitle": ["Verify the section shows a one-line subtitle under its title"],
+    "subtitle": [
+        "Verify the section shows a one-line subtitle under its title",
+        "Verify the subtitle doesn't repeat the title",
+    ],
     "header": [
         "Verify the deliverable's full name appears in the panel header",
         "Verify the deliverable's type tag appears in the panel header",
@@ -1185,6 +1520,19 @@ def _logged_in_page():
     return authenticated_page(device_scale_factor=2)
 
 
+def _case_info(case: dict) -> dict:
+    """What the deliverable-level checks need to know about a case beyond its page: the brief it was generated from
+    (with the dataset brief's scope fields and client when it is one) and its uploaded document."""
+    question = case.get("question") or ""
+    brief = brief_for_question(question)
+    return {
+        "client": brief.client if brief else None,
+        "brief": "" if question.startswith("(default") else question,
+        "scope": dict(brief.extra_fields) if brief else {},
+        "document_path": case.get("document_path"),
+    }
+
+
 def _revisit_worker(worker_cases: list[dict]) -> list[ReviewJob]:
     """Owns one fully independent Playwright session (own sync_playwright()/browser/context/page)
     and sequentially revisits its assigned subset of cases, mirroring the per-case behavior of the
@@ -1197,7 +1545,7 @@ def _revisit_worker(worker_cases: list[dict]) -> list[ReviewJob]:
                 case_started = time.monotonic()
                 _log(f"Visit: {case['type_label']} — started")
                 try:
-                    status, checks = collect_checks(page, case["deliverable_url"], jobs)
+                    status, checks = collect_checks(page, case["deliverable_url"], jobs, _case_info(case))
                     case["status"] = status
                     case["checks"] = checks
                     type_slug = TYPE_SLUG_BY_LABEL.get(case["type_label"])
@@ -1328,6 +1676,7 @@ def main() -> int:
         #     edit_case = random.choice(completed_cases[1:]) if len(completed_cases) > 1 else None
         #     _run_review_apply_and_section_edit(review_case, edit_case)
 
+        refresh_stale_client_facts(review_jobs)
         run_review_jobs(review_jobs)
         _discard_stale_all_pass_screenshots(to_visit)
 

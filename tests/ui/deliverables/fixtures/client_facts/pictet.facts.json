@@ -1,0 +1,101 @@
+{
+  "client": "Pictet",
+  "verified_at": "2026-11-03",
+  "facts": [
+    {
+      "fact": "Legal name of the group's parent bank entity: Banque Pictet & Cie SA, a Swiss private bank organised as a partnership.",
+      "source": "https://pictet.com/us/en/corporate-news/change-in-board-of-partners",
+      "as_of": "2024"
+    },
+    {
+      "fact": "Marc Pictet became Senior Partner (Senior Managing Partner) of the Pictet Group on 1 July 2024, succeeding Renaud de Planta, who left the Board of Partners on 30 June 2024.",
+      "source": "https://pictet.com/us/en/corporate-news/change-in-board-of-partners",
+      "as_of": "2024-07-01"
+    },
+    {
+      "fact": "Pictet's half-year press release quotes Marc Pictet as Senior Managing Partner in H1 2026.",
+      "source": "https://www.pictet.com/corporate-news/release-first-half-year-2026-figures",
+      "as_of": "H1 2026 (released 28 Aug 2026)"
+    },
+    {
+      "fact": "Pictet reports these business lines: wealth management, asset management, alternative investments and asset services. Its media releases name them as Pictet Wealth Management, Pictet Asset Management, Pictet Alternative Advisors and Pictet Asset Services.",
+      "source": "https://www.pictet.com/global/en/corporate-news/media-releases",
+      "as_of": "2026"
+    },
+    {
+      "fact": "Pictet Technologies is described on Pictet's media releases page as the group's dedicated digital software factory.",
+      "source": "https://www.pictet.com/global/en/corporate-news/media-releases",
+      "as_of": "2026"
+    },
+    {
+      "fact": "Consolidated net profit: CHF 371m for H1 2026 (+12% vs H1 2025).",
+      "source": "https://www.pictet.com/corporate-news/release-first-half-year-2026-figures",
+      "as_of": "H1 2026 (to 30 Jun 2026)"
+    },
+    {
+      "fact": "Operating income: CHF 1.637bn for H1 2026 (+4% vs H1 2025).",
+      "source": "https://www.pictet.com/corporate-news/release-first-half-year-2026-figures",
+      "as_of": "H1 2026"
+    },
+    {
+      "fact": "Total expenses before tax: CHF 1.165bn for H1 2026 (+1%).",
+      "source": "https://www.pictet.com/corporate-news/release-first-half-year-2026-figures",
+      "as_of": "H1 2026"
+    },
+    {
+      "fact": "Assets under management or custody: CHF 810bn at 30 June 2026 (+7% vs 31 Dec 2025).",
+      "source": "https://www.pictet.com/corporate-news/release-first-half-year-2026-figures",
+      "as_of": "30 Jun 2026"
+    },
+    {
+      "fact": "Equity: CHF 3.17bn at 30 June 2026. Total capital ratio: 21.9% against a 12% requirement.",
+      "source": "https://www.pictet.com/corporate-news/release-first-half-year-2026-figures",
+      "as_of": "30 Jun 2026"
+    },
+    {
+      "fact": "Headcount: about 5,600 employees at H1 2026.",
+      "source": "https://www.pictet.com/corporate-news/release-first-half-year-2026-figures",
+      "as_of": "H1 2026"
+    },
+    {
+      "fact": "Consolidated net profit: CHF 667m for FY2025.",
+      "source": "https://www.pictet.com/corporate-news/release-full-year-2025-figures",
+      "as_of": "FY2025"
+    },
+    {
+      "fact": "Operating income: CHF 3.21bn for FY2025 (+1.5%). Operating result: CHF 846m (+3.7%).",
+      "source": "https://www.pictet.com/corporate-news/release-full-year-2025-figures",
+      "as_of": "FY2025"
+    },
+    {
+      "fact": "Assets under management or custody: CHF 757bn at 31 Dec 2025 (CHF 724bn at end-2024). Net new money for 2025: CHF 19bn.",
+      "source": "https://www.pictet.com/corporate-news/release-full-year-2025-figures",
+      "as_of": "31 Dec 2025"
+    },
+    {
+      "fact": "Equity: CHF 3.28bn at 31 Dec 2025. Total capital ratio: 21.6%. Liquidity coverage ratio: 191%.",
+      "source": "https://www.pictet.com/corporate-news/release-full-year-2025-figures",
+      "as_of": "31 Dec 2025"
+    },
+    {
+      "fact": "On 9 July 2024, Pictet Alternative Advisors announced the purchase of Technology Services Group.",
+      "source": "https://www.pictet.com/global/en/corporate-news/media-releases",
+      "as_of": "2024-07-09"
+    },
+    {
+      "fact": "On 10 September 2025, Pictet Alternative Advisors and Stoneweg announced AXIS, a Dutch logistics real estate platform.",
+      "source": "https://www.pictet.com/global/en/corporate-news/media-releases",
+      "as_of": "2025-09-10"
+    },
+    {
+      "fact": "On 17 February 2026, Pictet's Direct Private Equity strategy invested in TRETOR AG, an accounting services group.",
+      "source": "https://www.pictet.com/global/en/corporate-news/media-releases",
+      "as_of": "2026-02-17"
+    },
+    {
+      "fact": "On 18 August 2026, Pictet Alternative Advisors acquired the Zurich Marriott Hotel through its Elevation II direct real estate fund.",
+      "source": "https://www.pictet.com/global/en/corporate-news/media-releases",
+      "as_of": "2026-08-18"
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "client": "Euronext",
+  "verified_at": "2026-11-03",
+  "facts": [
+    {
+      "fact": "Euronext N.V. is registered in Amsterdam, with operations run from Paris. It is listed on Euronext Paris under the ticker ENX and is a CAC 40 constituent.",
+      "source": "https://en.wikipedia.org/wiki/Euronext",
+      "as_of": "2026-11"
+    },
+    {
+      "fact": "Stéphane Boujnah is CEO and Chairman of the Managing Board. The Q2 2026 results release names him in that role. No start date was stated on the pages I opened.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q2-2026-results",
+      "as_of": "Q2 2026 (30 Jul 2026)"
+    },
+    {
+      "fact": "Piero Novelli is Chair of the Supervisory Board. He was appointed to the Supervisory Board in 2021.",
+      "source": "https://euronext.com/en/investor-relations/corporate-governance/supervisory-board",
+      "as_of": "2026-11"
+    },
+    {
+      "fact": "Reference shareholders held about 25.44% of capital as of April 2024. They include Caisse des Dépôts at 8.04%, CDP Equity at 8.04% and Euroclear at 5.63%. Free float was about 74.27%.",
+      "source": "https://en.wikipedia.org/wiki/Euronext",
+      "as_of": "April 2024"
+    },
+    {
+      "fact": "Euronext reports four business lines: Securities Services, Capital Markets and Data Solutions, FICC Markets, and Equity Markets.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q2-2026-results",
+      "as_of": "Q2 2026"
+    },
+    {
+      "fact": "Underlying revenue and income was EUR 544.4m in Q2 2026, up 16.9% year on year.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q2-2026-results",
+      "as_of": "Q2 2026"
+    },
+    {
+      "fact": "Adjusted EBITDA was EUR 360.0m in Q2 2026, up 21.1% year on year, with a margin of 66.1%.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q2-2026-results",
+      "as_of": "Q2 2026"
+    },
+    {
+      "fact": "Reported net income was EUR 218.8m in Q2 2026, up 19.1% year on year. Adjusted net income was EUR 245.0m.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q2-2026-results",
+      "as_of": "Q2 2026"
+    },
+    {
+      "fact": "Q2 2026 revenue by segment: Securities Services EUR 96.9m, Capital Markets and Data Solutions EUR 193.8m, FICC Markets EUR 98.4m, Equity Markets EUR 132.7m.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q2-2026-results",
+      "as_of": "Q2 2026"
+    },
+    {
+      "fact": "Total assets were EUR 415,021.3m at 30 June 2026. Assets under custody at the end of Q2 2026 were EUR 8.1 trillion.",
+      "source": "https://www.euronext.com/en/about/media/euronext-press-releases/euronext-publishes-q2-2026-results-0",
+      "as_of": "30 Jun 2026"
+    },
+    {
+      "fact": "FY2025 underlying revenue and income was EUR 1,823.2m, up 12.1%. Adjusted EBITDA was EUR 1,143.1m, a 62.7% margin.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q4-and-full-year-2025-results",
+      "as_of": "FY2025"
+    },
+    {
+      "fact": "FY2025 reported net income was EUR 642.9m, up 9.8%. Total assets at year-end 2025 were EUR 327.6bn.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q4-and-full-year-2025-results",
+      "as_of": "FY2025"
+    },
+    {
+      "fact": "Euronext took about 74.25% of the voting rights in Athens Stock Exchange (Athex Group) through a share-exchange tender offer. Consolidation started on 24 November 2025.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q4-and-full-year-2025-results",
+      "as_of": "24 Nov 2025"
+    },
+    {
+      "fact": "Euronext completed a EUR 250m share buyback, acquiring about 1.9% of its share capital between November 2025 and January 2026.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q4-and-full-year-2025-results",
+      "as_of": "Nov 2025–Jan 2026"
+    },
+    {
+      "fact": "Euronext Securities is to start settling cash equities traded in Amsterdam, Brussels and Paris from September 2026.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-information/news/euronext-publishes-q4-and-full-year-2025-results",
+      "as_of": "Sep 2026 (planned)"
+    },
+    {
+      "fact": "Euronext acquired Borsa Italiana in 2021 for EUR 4.4bn. It acquired Oslo Børs in June 2019 and the Irish Stock Exchange in 2018.",
+      "source": "https://en.wikipedia.org/wiki/Euronext",
+      "as_of": "2018–2021"
+    },
+    {
+      "fact": "Euronext will publish Q3 2026 results on 5 November 2026. Q2 2026 is therefore the latest published quarter.",
+      "source": "https://www.euronext.com/en/investor-relations/financial-calendar",
+      "as_of": "2026-11-03"
+    }
+  ]
+}

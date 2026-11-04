@@ -1,0 +1,86 @@
+{
+  "client": "BCGE",
+  "verified_at": "2026-11-03",
+  "facts": [
+    {
+      "fact": "BCGE (Banque Cantonale de Genève) is headquartered at Quai de l'Ile 17, 1211 Geneva 2, Switzerland.",
+      "source": "https://www.bcge.ch",
+      "as_of": "2026-11-03"
+    },
+    {
+      "fact": "BCGE shares are listed on SIX Swiss Exchange. There are 72,000,000 shares with a par value of CHF 5, and the share price was CHF 35 on 2 November 2026.",
+      "source": "https://www.bcge.ch/en/relations-investisseurs",
+      "as_of": "2026-11-02"
+    },
+    {
+      "fact": "The majority of BCGE's equity is held by Geneva public sector entities. The page gives no exact percentages.",
+      "source": "https://www.bcge.ch/en/relations-investisseurs",
+      "as_of": "2026-11-03"
+    },
+    {
+      "fact": "BCGE was founded in 1816 and describes itself as the oldest Swiss bank still in operation.",
+      "source": "https://www.bcge.ch/en/relations-investisseurs",
+      "as_of": "2026-11-03"
+    },
+    {
+      "fact": "Nicolas Krügel is CEO (president of the executive management) of the BCGE Group. He took office on 6 March 2024, succeeding Blaise Goetschin, who had been CEO since October 2000. His appointment was announced on 22 August 2023.",
+      "source": "https://bcge.ch/nicolas-krugel-nomme-ceo-du-groupe",
+      "as_of": "2024-03-06"
+    },
+    {
+      "fact": "Manuel Leuthold became chairman of the BCGE board of directors on 29 April 2021, after the ordinary general assembly. He succeeded Gilbert Probst, and a 2022 article described him as still in the role. I did not find a page confirming he is still chair in November 2026.",
+      "source": "https://allnews.ch/node/46660",
+      "as_of": "2021-04-29"
+    },
+    {
+      "fact": "BCGE's business lines on its investor relations page are Individual Clients, Wealth Management, Corporate Clients, Institutional Clients and SME & Self-Employed.",
+      "source": "https://www.bcge.ch/en/relations-investisseurs",
+      "as_of": "2026-11-03"
+    },
+    {
+      "fact": "Net profit was CHF 119m for H1 2026, up 26.2%.",
+      "source": "https://allnews.ch/node/158498",
+      "as_of": "H1 2026"
+    },
+    {
+      "fact": "Operating result was CHF 138m for H1 2026, up 24.7%.",
+      "source": "https://allnews.ch/node/158498",
+      "as_of": "H1 2026"
+    },
+    {
+      "fact": "Revenue was CHF 310m for H1 2026, up 12.3%. Operating expenses were CHF 157m, up 3.3%. The cost-to-income ratio was 50.5%.",
+      "source": "https://allnews.ch/node/158498",
+      "as_of": "H1 2026"
+    },
+    {
+      "fact": "Managed and administered assets were CHF 41.9bn at 30 June 2026, up 3.7%.",
+      "source": "https://allnews.ch/node/158498",
+      "as_of": "30 June 2026"
+    },
+    {
+      "fact": "Customer loans were CHF 21.8bn at 30 June 2026, up 2.1%. Of this, CHF 15.4bn was mortgage loans and CHF 6.4bn was client receivables.",
+      "source": "https://allnews.ch/node/158498",
+      "as_of": "30 June 2026"
+    },
+    {
+      "fact": "Equity capital was CHF 2,564m at 30 June 2026. The equity coverage ratio was 16.5% against a regulatory requirement of 12.7%.",
+      "source": "https://allnews.ch/node/158498",
+      "as_of": "30 June 2026"
+    },
+    {
+      "fact": "Headcount was 972 full-time equivalents at H1 2026, up 14 in the half-year.",
+      "source": "https://allnews.ch/node/158498",
+      "as_of": "H1 2026"
+    },
+    {
+      "fact": "BCGE serves more than 258,000 customers, including 23,577 active business customers.",
+      "source": "https://allnews.ch/node/158498",
+      "as_of": "H1 2026"
+    },
+    {
+      "fact": "BCGE plans to publish its full-year 2026 results on 16 March 2027.",
+      "source": "https://allnews.ch/node/158498",
+      "as_of": "2027-03-16"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "client": "UBS",
+  "verified_at": "2026-11-03",
+  "facts": [
+    {
+      "fact": "Net profit attributable to shareholders: USD 2.7bn (USD 2,690m) for 3Q26, up from USD 2,481m in 3Q25.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "3Q26 (quarter ended 30 September 2026)"
+    },
+    {
+      "fact": "Net profit attributable to shareholders: USD 8.53bn for the nine months to 30 September 2026.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "9M26 (to 30 September 2026)"
+    },
+    {
+      "fact": "Group total revenues: USD 13.35bn for 3Q26.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "3Q26"
+    },
+    {
+      "fact": "Group profit before tax: USD 3.587bn for 3Q26.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "3Q26"
+    },
+    {
+      "fact": "Invested assets: USD 7.328 trillion.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "30 September 2026"
+    },
+    {
+      "fact": "Total assets: USD 1.655 trillion.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "30 September 2026"
+    },
+    {
+      "fact": "CET1 capital ratio: 14.7%.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "30 September 2026"
+    },
+    {
+      "fact": "Headcount: 97,593 full-time equivalent employees.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "30 September 2026"
+    },
+    {
+      "fact": "UBS reports four business divisions: Global Wealth Management, Personal & Corporate Banking, Asset Management and Investment Bank, plus Non-core and Legacy.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "3Q26"
+    },
+    {
+      "fact": "Global Wealth Management net new assets: USD 55.1bn in 3Q26.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "3Q26"
+    },
+    {
+      "fact": "Sergio P. Ermotti is Group Chief Executive Officer of UBS Group AG, as named in the 3Q26 results release. UBS's June 2023 Credit Suisse release also names him Group CEO, and he has held the role since 2023.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "3Q26 (28 Oct 2026)"
+    },
+    {
+      "fact": "Colm Kelleher is Group Chairman of UBS; UBS's 12 June 2023 Credit Suisse acquisition release names him in that role.",
+      "source": "https://www.ubs.com/global/en/investor-relations/press-releases/overview-news-display-ndp/en-20230612-ubs-credit-suisse-acquisition.html",
+      "as_of": "12 June 2023"
+    },
+    {
+      "fact": "UBS completed its acquisition of Credit Suisse on 12 June 2023. Credit Suisse shareholders received 1 UBS share for every 22.48 Credit Suisse shares held.",
+      "source": "https://www.ubs.com/global/en/investor-relations/press-releases/overview-news-display-ndp/en-20230612-ubs-credit-suisse-acquisition.html",
+      "as_of": "12 June 2023"
+    },
+    {
+      "fact": "UBS AG and Credit Suisse AG completed their merger on 31 May 2024. Credit Suisse AG was deregistered and UBS AG succeeded to all of its rights and obligations.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20240531-pbm.html",
+      "as_of": "31 May 2024"
+    },
+    {
+      "fact": "Credit Suisse integration is on track, with about 90% of legacy applications decommissioned. UBS is also in discussions on the Swiss capital framework for foreign subsidiaries.",
+      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "as_of": "3Q26"
+    }
+  ]
+}

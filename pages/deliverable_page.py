@@ -164,6 +164,14 @@ PLACEHOLDER_EXACT_PHRASES = (
 )
 # Dummy filler text that can run long, so it's matched as a substring rather than an exact phrase.
 PLACEHOLDER_SUBSTRINGS = ("lorem ipsum",)
+# Designer placeholders left in templates (criterion B10 of the Agent QA Lifecycle doc): "Column 1", "[Series 2]" chart
+# legends, and bracketed slots such as "[Player]" or "[00%]" — a whole box of one bracketed token, other than a numeric
+# citation marker like "[1]" or "[2, 3]".
+PLACEHOLDER_PATTERNS = (
+    re.compile(r"^column \d+$"),
+    re.compile(r"^\[?series \d+\]?$"),
+    re.compile(r"^\[(?![\d,\s\u2013-]+\])[^\[\]]{1,30}\]$"),
+)
 
 
 def _is_placeholder_text(text: str) -> bool:
@@ -172,7 +180,28 @@ def _is_placeholder_text(text: str) -> bool:
         return False
     if normalized in PLACEHOLDER_EXACT_PHRASES:
         return True
+    if any(pattern.match(normalized) for pattern in PLACEHOLDER_PATTERNS):
+        return True
     return any(p in normalized for p in PLACEHOLDER_SUBSTRINGS)
+
+
+# Unfilled figures written out as text (criterion C4): a value the section relies on that was never found. "N/A" is
+# left to the Section Coherence review, since a comparison grid can hold a genuinely not-applicable cell.
+UNFILLED_FIGURE_RE = re.compile(
+    r"not (?:supplied|provided|given|available) in (?:the )?brief|\bunverified estimate\b|\bdata not available\b"
+    r"|\bTB[DC]\b|\[insert[^\]]*\]",
+    re.IGNORECASE,
+)
+
+# A figure in prose: a number with a unit, currency or percent sign (bare years and list numbers don't count).
+FIGURE_RE = re.compile(
+    r"(?:[$€£¥]|\b(?:USD|EUR|CHF|GBP|BRL|R\$))\s?\d|\d(?:[\d.,']*\d)?\s?(?:%|percent\b|bn\b|billion\b|m\b|million\b|k\b|tn\b|trillion\b)",
+    re.IGNORECASE,
+)
+
+# Contrast below this WCAG ratio is flagged (criterion B11). 3:1 is WCAG's floor for large text; slide body text sits
+# between "large" and normal sizes, and the HPO template's white-on-#1A97D6 pills (3.3:1) read fine.
+MIN_CONTRAST_RATIO = 3.0
 
 
 # Geometry checks compare rendered text ("ink": the line boxes of each text node) rather than each element's
@@ -239,6 +268,90 @@ return slidesOf(root).map((slide) => {{
         .filter((e) => e.rects.length);
     return {{ slide: {{ left: sr.left, top: sr.top, right: sr.right, bottom: sr.bottom }}, elements }};
 }})
+}}
+"""
+
+# Per slide, the facts the slide rules check (criteria B2, B11, B15, B17, D6, B10/B12): the title box's text and font
+# size (pptx "section-header": the slide title, often followed by its subtitle), every sources box's text and font size,
+# page-number text, chart label text, and text whose contrast against what's painted behind it is too low. The
+# background is found with elementsFromPoint under the text — slide fills are separate shapes (an svg <path>), not
+# ancestors of the text. Slides are scrolled into view first so elementsFromPoint can see them.
+_SLIDE_FACTS_JS = f"""
+(root, minRatio) => {{
+{_LAYOUT_HELPERS_JS.strip()}
+const maxFont = (el) => {{
+    let max = 0;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {{
+        if (node.textContent.trim()) max = Math.max(max, parseFloat(getComputedStyle(node.parentElement).fontSize) || 0);
+    }}
+    return max;
+}};
+const rgba = (value) => {{
+    const m = (value || '').match(/rgba?\\(([^)]+)\\)/);
+    if (m) {{
+        const p = m[1].split(',').map((x) => parseFloat(x));
+        return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+    }}
+    const h = (value || '').match(/^#([0-9a-f]{{6}})$/i);
+    return h ? [0, 2, 4].map((i) => parseInt(h[1].slice(i, i + 2), 16)).concat([1]) : null;
+}};
+const luminance = ([r, g, b]) => {{
+    const c = [r, g, b].map((v) => {{ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }});
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}};
+const GEOMETRY = new Set(['path', 'rect', 'circle', 'ellipse', 'polygon']);
+const backgroundAt = (x, y, el) => {{
+    for (const under of document.elementsFromPoint(x, y)) {{
+        if (under.tagName === 'IMG' || under.tagName === 'CANVAS') return null;  // a picture: no single colour
+        const style = getComputedStyle(under);
+        if (GEOMETRY.has(under.tagName.toLowerCase())) {{
+            if (style.fill === 'none' || style.fill.startsWith('url') || style.fillOpacity === '0') continue;
+            return rgba(style.fill);
+        }}
+        if (style.backgroundImage !== 'none') return null;
+        const bg = rgba(style.backgroundColor);
+        if (bg && bg[3] > 0.9) return bg;
+    }}
+    return null;
+}};
+return slidesOf(root).map((slide) => {{
+    slide.scrollIntoView({{ block: 'center' }});
+    const leaves = leafElementsOf(slide);
+    const textOf = (el) => (el.innerText || el.textContent || '').trim().replace(/\\s+/g, ' ');
+    const header = leaves.find((el) => el.getAttribute('data-pptx-type') === 'section-header');
+    const sources = leaves.filter((el) => el.getAttribute('data-pptx-type') === 'sources')
+        .map((el) => ({{ text: textOf(el), font: maxFont(el) }}));
+    const pageTexts = leaves
+        .filter((el) => el.getAttribute('data-pptx-type') === 'pagination' || textOf(el).length <= 80)
+        .map(textOf).filter(Boolean);
+    const chartTexts = Array.from(slide.querySelectorAll('svg.el:not([data-shape]) text'))
+        .map((t) => t.textContent.trim()).filter(Boolean);
+    const lowContrast = [];
+    for (const el of leaves) {{
+        if (!['text', 'table'].includes(kindOf(el, textOf(el)))) continue;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (node && !node.textContent.trim()) node = walker.nextNode();
+        if (!node) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const r = range.getClientRects()[0];
+        if (!r || r.width <= 0) continue;
+        const style = getComputedStyle(node.parentElement);
+        const fg = rgba(style.color);
+        if (!fg || fg[3] < 0.5 || style.visibility === 'hidden') continue;
+        const bg = backgroundAt((r.left + r.right) / 2, (r.top + r.bottom) / 2, el);
+        if (!bg) continue;
+        const [l1, l2] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
+        const ratio = (l1 + 0.05) / (l2 + 0.05);
+        if (ratio < minRatio) lowContrast.push({{ text: textOf(el).slice(0, 40), ratio: Math.round(ratio * 10) / 10 }});
+    }}
+    return {{
+        header: header ? {{ text: textOf(header), font: maxFont(header) }} : null,
+        sources, pageTexts, chartTexts, lowContrast,
+    }};
+}});
 }}
 """
 
@@ -337,8 +450,13 @@ class DeliverableSection:
         return subtitle.first.inner_text().strip() if subtitle.count() else ""
 
     def subtitle_issue(self) -> str | None:
-        if not self.subtitle:
+        subtitle = self.subtitle
+        if not subtitle:
             return "Missing subtitle under the section title."
+        norm = lambda text: re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()  # noqa: E731
+        title, sub = norm(self.title), norm(subtitle)
+        if title and (sub == title or sub.startswith(title) or title.startswith(sub)):
+            return f'Subtitle repeats the title ("{subtitle[:80]}") instead of adding scope or a so-what.'
         return None
 
     def confidence_issue(self) -> str | None:
@@ -373,30 +491,90 @@ class DeliverableSection:
         return text.strip().removeprefix("Section’s content").strip()
 
     def source_titles(self, settle_ms: int = 1_200) -> list[str]:
+        return list(dict.fromkeys(title for title in self.source_rows(settle_ms) if title))
+
+    def citation_count(self) -> int:
+        return self.locator.locator('button[aria-label^="Show reference"]').count()
+
+    def _open_sources_card(self) -> Locator | None:
+        refs = self.locator.locator('button[aria-label^="Show reference"]')
+        if refs.count() == 0:
+            return None
+        refs.first.dispatch_event("click")
+        card_heading = self.locator.page.locator("button span", has_text=re.compile(r"^\s*Data sources\s*$"))
+        try:
+            expect(card_heading.first).to_be_visible(timeout=5_000)
+        except AssertionError:
+            return None
+        return card_heading.first.locator("xpath=ancestor::div[contains(@class, 'rounded-lg')][1]")
+
+    def source_rows(self, settle_ms: int = 1_200) -> list[str]:
         """Full titles of the sources this section cites, as the Sources side panel lists them. Clicking one of the
         section's "Show reference N in sources" citation buttons switches the (open-by-default) panel to a "Data
         sources" card scoped to this section; titles are read from each row's title attribute, since the visible text
         is ellipsis-truncated. N is not always the row index (document page citations share one row, confirmed
         2026-10-31), so this returns the whole card rather than mapping each reference. A section with no citation
-        buttons cites no sources of its own and returns []."""
-        refs = self.locator.locator('button[aria-label^="Show reference"]')
-        if refs.count() == 0:
-            return []
+        buttons cites no sources of its own and returns []. source_rows() is the same list as shown, one entry per row,
+        blank where a row has no readable name — duplicates and blanks are what the Sources check looks for."""
         # dispatched rather than clicked: the buttons live in the Content tab, usually hidden behind the Layout tab
-        refs.first.dispatch_event("click")
-        page = self.locator.page
-        card_heading = page.locator("button span", has_text=re.compile(r"^\s*Data sources\s*$"))
-        try:
-            expect(card_heading.first).to_be_visible(timeout=5_000)
-        except AssertionError:
+        card = self._open_sources_card()
+        if card is None:
             return []
         # the card swaps in place when moving between sections, so give it time to re-render with this section's rows
-        page.wait_for_timeout(settle_ms)
-        card = card_heading.first.locator("xpath=ancestor::div[contains(@class, 'rounded-lg')][1]")
-        titles = card.locator('div[role="button"] > span.truncate[title]').evaluate_all(
-            "spans => spans.map((s) => s.getAttribute('title').trim()).filter(Boolean)"
+        self.locator.page.wait_for_timeout(settle_ms)
+        return card.locator('div[role="button"]').evaluate_all(
+            """rows => rows.map((row) => {
+                const span = row.querySelector('span.truncate');
+                return ((span && (span.getAttribute('title') || span.textContent)) || '').trim();
+            })"""
         )
-        return list(dict.fromkeys(titles))
+
+    def source_click_issue(self, timeout_ms: int = 15_000) -> str | None:
+        """Clicks this section's first source (criterion D2) and checks something opens: a web source opens in a new
+        tab (confirmed 2026-11-03), and a 404/410 or 5xx answer there is a broken link. Bot walls (401/403/429) aren't
+        judged — publishers often refuse automated browsers. None when the section cites nothing."""
+        card = self._open_sources_card()
+        if card is None:
+            return None
+        page = self.locator.page
+        page.wait_for_timeout(1_200)
+        row = card.locator('div[role="button"]').first
+        if row.count() == 0:
+            return None
+        name = (row.inner_text() or "").strip()[:80]
+        try:
+            with page.context.expect_page(timeout=timeout_ms) as new_page_info:
+                row.click()
+        except Exception:
+            dialog = page.locator('[role="dialog"]')
+            if dialog.count() and dialog.first.is_visible():
+                page.keyboard.press("Escape")
+                return None  # opened in an in-app preview
+            return f'Clicking source "{name}" opened nothing.'
+        new_page = new_page_info.value
+        try:
+            with contextlib.suppress(Exception):
+                new_page.wait_for_load_state("domcontentloaded", timeout=timeout_ms)
+            url = new_page.url
+            if not url.startswith("http"):
+                return f'Clicking source "{name}" opened an empty tab ({url or "no URL"}).'
+            try:
+                status = page.request.get(url, timeout=timeout_ms, max_redirects=5).status
+            except Exception as e:
+                return f'Source "{name}" ({url}) could not be reached: {type(e).__name__}.'
+            if status in (404, 410) or status >= 500:
+                return f'Source "{name}" ({url}) returns HTTP {status}.'
+            return None
+        finally:
+            new_page.close()
+
+    def slide_facts(self) -> list[dict]:
+        """Per slide: header {text, font} or None, sources [{text, font}], pageTexts, chartTexts, lowContrast — see
+        _SLIDE_FACTS_JS."""
+        if self._layout_body.count() == 0:
+            return []
+        self.show_layout_tab()  # elementsFromPoint only sees what's on screen
+        return self._layout_body.first.evaluate(_SLIDE_FACTS_JS, MIN_CONTRAST_RATIO)
 
     def _layout_elements(self) -> list[dict]:
         """[{id, kind: text|table|chart|image|other, text}] for every top-level element of every slide."""
