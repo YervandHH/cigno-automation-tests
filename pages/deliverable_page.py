@@ -722,27 +722,6 @@ class DeliverableSection:
             if viewport:
                 page.set_viewport_size(viewport)
 
-    def request_update(self, instruction: str, timeout_ms: int = 120_000) -> bool:
-        page = self.locator.page
-        expand_button = self.locator.get_by_role("button", name="Expand section", exact=True)
-        if expand_button.count():
-            expand_button.click()
-        toggle = self.locator.get_by_role("button", name="Update section", exact=True, pressed=False)
-        toggle.click()
-        self.locator.get_by_role("textbox", name="Section instruction").fill(instruction)
-        submit = self.locator.get_by_role("button", name="Update section", exact=True, pressed=False)
-        submit.click()
-        page.get_by_role("button", name="Update only this section").click()
-        try:
-            # get_by_text() matches a second, hidden "Updating section" node elsewhere in this
-            # section's DOM alongside the real visible indicator — .first disambiguates so the
-            # strict-mode check doesn't fail immediately regardless of the timeout (confirmed via
-            # live inspection: <p ...>Updating section</p> visible=True, <span>...</span> visible=False).
-            expect(self.locator.get_by_text("Updating section").first).to_be_visible(timeout=timeout_ms)
-        except AssertionError:
-            return False
-        return True
-
 
 class DeliverablePage(BasePage):
     def __init__(self, page: Page):
@@ -769,34 +748,3 @@ class DeliverablePage(BasePage):
     @allure.step("Get deliverable sections")
     def sections(self) -> list[DeliverableSection]:
         return [DeliverableSection(self._sections_locator.nth(i)) for i in range(self._sections_locator.count())]
-
-    def click_review(self) -> None:
-        self.page.get_by_role("button", name="Review", exact=True).click()
-
-    def apply_review_corrections(self, timeout_ms: int = 300_000) -> bool:
-        push_buttons = self.page.get_by_role("button", name="Push", exact=True)
-        ignore_buttons = self.page.get_by_role("button", name="Ignore", exact=True)
-        try:
-            expect(push_buttons.first).to_be_visible(timeout=timeout_ms)
-        except AssertionError:
-            return False
-
-        total = ignore_buttons.count()
-        for i in range(total):
-            if i % 2 == 0 and push_buttons.first.is_enabled():
-                push_buttons.first.click()
-            else:
-                ignore_buttons.first.click()
-            self.page.wait_for_timeout(500)
-
-        apply_button = self.page.get_by_role(
-            "button", name=re.compile(r"^Apply (all|selected) corrections to sections$")
-        )
-        if apply_button.count() == 0:
-            return False
-        apply_button.first.click()
-        try:
-            expect(apply_button.first).to_be_hidden(timeout=30_000)
-        except AssertionError:
-            return False
-        return True

@@ -1,8 +1,6 @@
 import contextlib
 import html
 import json
-
-# import random  # only used by the Review & Apply / Section Edit pass, disabled for now
 import re
 import shutil
 import sys
@@ -118,8 +116,6 @@ CHECK_ORDER = [
     ("Tag/Title", "tag_title"),
     ("Subtitle", "subtitle"),
     ("Header", "header"),
-    ("Review & Apply", "review_apply"),
-    ("Section Edit", "section_edit"),
 ]
 # Set from --only-checks=key1,key2 (comma-separated keys from CHECK_ORDER) so a one-off run
 # can scope down to specific checks instead of the full suite. None (the default) runs everything.
@@ -173,8 +169,6 @@ EMPTY_CHECKS = {
     "tag_title": [],
     "subtitle": [],
     "header": [],
-    "review_apply": [],
-    "section_edit": [],
     "all_pass_screenshot": None,
     # (tag, message) for checks the tooling couldn't run — reported apart from product issues, see infra_errors()
     "infra_errors": [],
@@ -188,9 +182,8 @@ def _new_checks() -> dict:
     """A fresh checks dict — dict(EMPTY_CHECKS) would share EMPTY_CHECKS' lists between cases."""
     return {key: ([] if isinstance(value, list) else value) for key, value in EMPTY_CHECKS.items()}
 
-# The keys check_sections() can judge "all clear" on by the time it returns — review_apply/
-# section_edit aren't decided until later in main(), so they're deliberately excluded here (as
-# they always were).
+
+# The keys check_sections() can judge "all clear" on by the time it returns.
 PER_SECTION_CHECK_KEYS = (
     "content",
     "layout",
@@ -338,61 +331,6 @@ def collect_generation_elapsed(page, case: dict, type_slug: str) -> float | None
     if started.tzinfo is None:
         started = started.replace(tzinfo=UTC)
     return (datetime.now(UTC) - started).total_seconds()
-
-
-def _evidence_screenshot(page) -> Path | None:
-    try:
-        EVIDENCE_ASSETS_DIR.mkdir(exist_ok=True)
-        path = EVIDENCE_ASSETS_DIR / f"{uuid.uuid4().hex}.png"
-        _settle_before_screenshot(page)
-        page.screenshot(path=str(path), full_page=True)
-        trim_whitespace(path)
-        return path
-    except Exception:
-        return None
-
-
-def collect_review_apply_check(page, deliverable_url: str) -> tuple[str, str, Path | None] | None:
-    from pages.deliverable_page import DeliverablePage
-
-    page.goto(deliverable_url)
-    with contextlib.suppress(Exception):
-        page.wait_for_selector(".storyline-section, button:has-text('Cancel generation')", timeout=60_000)
-    try:
-        deliverable_page = DeliverablePage(page)
-        deliverable_page.click_review()
-        started = deliverable_page.apply_review_corrections()
-    except Exception as e:
-        return (HEADER_PSEUDO_TAG, f"Review & Apply check failed: {type(e).__name__}: {e}", _evidence_screenshot(page))
-    if started:
-        return None
-    return (
-        HEADER_PSEUDO_TAG,
-        "Review & Apply: the apply job never visibly started within the wait budget.",
-        _evidence_screenshot(page),
-    )
-
-
-def collect_section_edit_check(page, deliverable_url: str) -> tuple[str, str, Path | None] | None:
-    from pages.deliverable_page import DeliverablePage
-
-    page.goto(deliverable_url)
-    with contextlib.suppress(Exception):
-        page.wait_for_selector(".storyline-section, button:has-text('Cancel generation')", timeout=60_000)
-    try:
-        sections = DeliverablePage(page).sections()
-        if not sections:
-            return (HEADER_PSEUDO_TAG, "Section Edit: deliverable has no sections to edit.", _evidence_screenshot(page))
-        started = sections[0].request_update("Remove one bullet point from the section.")
-    except Exception as e:
-        return (HEADER_PSEUDO_TAG, f"Section Edit check failed: {type(e).__name__}: {e}", _evidence_screenshot(page))
-    if started:
-        return None
-    return (
-        HEADER_PSEUDO_TAG,
-        "Section Edit: the section update never visibly started.",
-        _evidence_screenshot(page),
-    )
 
 
 def _dedupe_issues(issues: list[str]) -> list[str]:
@@ -1241,16 +1179,6 @@ _WHAT_WAS_TESTED = {
         "Verify the deliverable's full name appears in the panel header",
         "Verify the deliverable's type tag appears in the panel header",
     ],
-    "review_apply": [
-        "Run Review on one deliverable from this run, wait for its suggested corrections",
-        "Push (keep) roughly half the suggested corrections, ignore the rest",
-        "Submit the kept corrections and verify the apply job visibly starts processing",
-    ],
-    "section_edit": [
-        "Open one section's Update-section panel on another deliverable from this run",
-        'Submit a basic instruction (e.g. "remove a bullet point"), scoped to that section only',
-        "Verify the section visibly starts regenerating",
-    ],
 }
 
 
@@ -1574,29 +1502,6 @@ def _revisit_worker(worker_cases: list[dict]) -> list[ReviewJob]:
     return jobs
 
 
-def _run_review_apply_and_section_edit(review_case: dict, edit_case: dict | None) -> None:
-    """Runs Review & Apply and (if an edit_case was picked) Section Edit, each in its own
-    short-lived logged-in browser session, concurrently with each other."""
-
-    def run_review_apply() -> None:
-        with _logged_in_page() as page:
-            result = collect_review_apply_check(page, review_case["deliverable_url"])
-            if result:
-                review_case["checks"]["review_apply"].append(result)
-
-    def run_section_edit() -> None:
-        with _logged_in_page() as page:
-            result = collect_section_edit_check(page, edit_case["deliverable_url"])
-            if result:
-                edit_case["checks"]["section_edit"].append(result)
-
-    tasks = [run_review_apply]
-    if edit_case is not None:
-        tasks.append(run_section_edit)
-    with ThreadPoolExecutor(max_workers=len(tasks)) as executor:
-        list(executor.map(lambda task: task(), tasks))
-
-
 def main() -> int:
     global ONLY_CHECKS, STRICT_CONTENT_LAYOUT, SKIP_JIRA, AD_HOC, APPENDIX_ONLY
 
@@ -1606,7 +1511,6 @@ def main() -> int:
     AD_HOC = "--ad-hoc" in sys.argv[1:]
     APPENDIX_ONLY = "--appendix-only" in sys.argv[1:]
     dry_run = dry_run or AD_HOC or APPENDIX_ONLY
-    # skip_review_edit = "--skip-review-edit" in sys.argv[1:]  # unused while the pass below is disabled
 
     only_arg = next((a for a in sys.argv[1:] if a.startswith("--only-checks=")), None)
     if only_arg:
@@ -1615,11 +1519,6 @@ def main() -> int:
         if unknown:
             print(f"--only-checks: unknown check(s) {sorted(unknown)} — valid: {[k for _, k in CHECK_ORDER]}", file=sys.stderr)
             return 2
-        # review_apply/section_edit aren't per-section checks gated by _check_enabled() inline —
-        # they're a separate pass below, gated only by skip_review_edit — so scoping down to other
-        # checks must also skip that pass unless the caller explicitly asked to keep it.
-        # if not (ONLY_CHECKS & {"review_apply", "section_edit"}):
-        #     skip_review_edit = True
 
     manifest_arg = next((a for a in sys.argv[1:] if a.startswith("--manifest=")), None)
     manifest_path = Path(manifest_arg.split("=", 1)[1]).expanduser() if manifest_arg else None
@@ -1667,14 +1566,6 @@ def main() -> int:
             # one at a time with no concurrent append — no lock needed, nothing dropped/raced.
             for worker_jobs in executor.map(_revisit_worker, chunks):
                 review_jobs.extend(worker_jobs)
-
-        # Review & Apply / Section Edit checks disabled for now — timing out flakily and
-        # polluting the report with false "newly broken" issues.
-        # completed_cases = [c for c in to_visit if c["status"] == "completed"]
-        # if not skip_review_edit and completed_cases:
-        #     review_case = completed_cases[0]
-        #     edit_case = random.choice(completed_cases[1:]) if len(completed_cases) > 1 else None
-        #     _run_review_apply_and_section_edit(review_case, edit_case)
 
         refresh_stale_client_facts(review_jobs)
         run_review_jobs(review_jobs)
