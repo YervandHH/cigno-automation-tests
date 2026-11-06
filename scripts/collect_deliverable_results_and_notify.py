@@ -576,10 +576,6 @@ def _check_one_section(
     if _check_enabled("slide_rules") and slides:
         slide_issues += _title_fidelity_issues(slides[0], title, section.subtitle, content_text)
         slide_issues += _pagination_issues(slides)
-        for number, slide in enumerate(slides, start=1):
-            where = f" on slide {number}" if len(slides) > 1 else ""
-            for low in slide["lowContrast"]:
-                slide_issues.append(f'Low contrast{where}: "{low["text"]}" reads at {low["ratio"]}:1 against its fill.')
         deck.slides.append((tag, slides))
 
     # One shared screenshot covers the DOM-detected layout issues (if any), the visual review
@@ -1095,7 +1091,6 @@ _WHAT_WAS_TESTED = {
         "section title and subtitle, and it has no figure the section doesn't",
         "Verify page numbers on a section's slides count up by one and never exceed their total",
         "Verify slide titles and sources lines aren't shrunk below the deliverable's usual font size for them",
-        "Verify slide text contrasts with the fill behind it (at least 3:1)",
     ],
     "sources": [
         "Verify a section that states figures cites a source (a citation or a filled sources box)",

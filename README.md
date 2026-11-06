@@ -169,8 +169,8 @@ first source and flags a link that answers 404, 410 or 5xx (bot walls like 403 a
 **Slide Rules** are DOM checks on the rendered slides: the slide title makes the same point as the section
 title (most of its words come from the section title and subtitle, and it has no figure the section
 doesn't — the HPO template shortens titles, so an exact match isn't required), page numbers count up by
-one within a section, slide titles and sources lines aren't shrunk below the deliverable's usual size for
-them, and text contrasts with the fill behind it (at least 3:1). Placeholder Text also catches designer
+one within a section, and slide titles and sources lines aren't shrunk below the deliverable's usual size
+for them. Placeholder Text also catches designer
 placeholders (`Column 1`, `[Series 2]`, `[Player]`), placeholder chart labels and figures left as "not
 supplied in brief", "TBD" or "[insert …]"; Tag/Title flags titles of 40 words or more, and Subtitle flags a
 subtitle that repeats the title.

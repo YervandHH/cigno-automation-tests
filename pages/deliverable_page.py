@@ -199,11 +199,6 @@ FIGURE_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Contrast below this WCAG ratio is flagged (criterion B11). 3:1 is WCAG's floor for large text; slide body text sits
-# between "large" and normal sizes, and the HPO template's white-on-#1A97D6 pills (3.3:1) read fine.
-MIN_CONTRAST_RATIO = 3.0
-
-
 # Geometry checks compare rendered text ("ink": the line boxes of each text node) rather than each element's
 # box — label+body pairs routinely have touching or overlapping boxes with non-overlapping text (confirmed false
 # positive via screenshot, e.g. a "Requirements" label sitting above its paragraph in the same bubble).
@@ -271,13 +266,11 @@ return slidesOf(root).map((slide) => {{
 }}
 """
 
-# Per slide, the facts the slide rules check (criteria B2, B11, B15, B17, D6, B10/B12): the title box's text and font
+# Per slide, the facts the slide rules check (criteria B2, B15, B17, D6, B10/B12): the title box's text and font
 # size (pptx "section-header": the slide title, often followed by its subtitle), every sources box's text and font size,
-# page-number text, chart label text, and text whose contrast against what's painted behind it is too low. The
-# background is found with elementsFromPoint under the text — slide fills are separate shapes (an svg <path>), not
-# ancestors of the text. Slides are scrolled into view first so elementsFromPoint can see them.
+# page-number text and chart label text.
 _SLIDE_FACTS_JS = f"""
-(root, minRatio) => {{
+(root) => {{
 {_LAYOUT_HELPERS_JS.strip()}
 const maxFont = (el) => {{
     let max = 0;
@@ -287,36 +280,7 @@ const maxFont = (el) => {{
     }}
     return max;
 }};
-const rgba = (value) => {{
-    const m = (value || '').match(/rgba?\\(([^)]+)\\)/);
-    if (m) {{
-        const p = m[1].split(',').map((x) => parseFloat(x));
-        return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
-    }}
-    const h = (value || '').match(/^#([0-9a-f]{{6}})$/i);
-    return h ? [0, 2, 4].map((i) => parseInt(h[1].slice(i, i + 2), 16)).concat([1]) : null;
-}};
-const luminance = ([r, g, b]) => {{
-    const c = [r, g, b].map((v) => {{ v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }});
-    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-}};
-const GEOMETRY = new Set(['path', 'rect', 'circle', 'ellipse', 'polygon']);
-const backgroundAt = (x, y, el) => {{
-    for (const under of document.elementsFromPoint(x, y)) {{
-        if (under.tagName === 'IMG' || under.tagName === 'CANVAS') return null;  // a picture: no single colour
-        const style = getComputedStyle(under);
-        if (GEOMETRY.has(under.tagName.toLowerCase())) {{
-            if (style.fill === 'none' || style.fill.startsWith('url') || style.fillOpacity === '0') continue;
-            return rgba(style.fill);
-        }}
-        if (style.backgroundImage !== 'none') return null;
-        const bg = rgba(style.backgroundColor);
-        if (bg && bg[3] > 0.9) return bg;
-    }}
-    return null;
-}};
 return slidesOf(root).map((slide) => {{
-    slide.scrollIntoView({{ block: 'center' }});
     const leaves = leafElementsOf(slide);
     const textOf = (el) => (el.innerText || el.textContent || '').trim().replace(/\\s+/g, ' ');
     const header = leaves.find((el) => el.getAttribute('data-pptx-type') === 'section-header');
@@ -327,29 +291,9 @@ return slidesOf(root).map((slide) => {{
         .map(textOf).filter(Boolean);
     const chartTexts = Array.from(slide.querySelectorAll('svg.el:not([data-shape]) text'))
         .map((t) => t.textContent.trim()).filter(Boolean);
-    const lowContrast = [];
-    for (const el of leaves) {{
-        if (!['text', 'table'].includes(kindOf(el, textOf(el)))) continue;
-        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        let node = walker.nextNode();
-        while (node && !node.textContent.trim()) node = walker.nextNode();
-        if (!node) continue;
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const r = range.getClientRects()[0];
-        if (!r || r.width <= 0) continue;
-        const style = getComputedStyle(node.parentElement);
-        const fg = rgba(style.color);
-        if (!fg || fg[3] < 0.5 || style.visibility === 'hidden') continue;
-        const bg = backgroundAt((r.left + r.right) / 2, (r.top + r.bottom) / 2, el);
-        if (!bg) continue;
-        const [l1, l2] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
-        const ratio = (l1 + 0.05) / (l2 + 0.05);
-        if (ratio < minRatio) lowContrast.push({{ text: textOf(el).slice(0, 40), ratio: Math.round(ratio * 10) / 10 }});
-    }}
     return {{
         header: header ? {{ text: textOf(header), font: maxFont(header) }} : null,
-        sources, pageTexts, chartTexts, lowContrast,
+        sources, pageTexts, chartTexts,
     }};
 }});
 }}
@@ -569,12 +513,11 @@ class DeliverableSection:
             new_page.close()
 
     def slide_facts(self) -> list[dict]:
-        """Per slide: header {text, font} or None, sources [{text, font}], pageTexts, chartTexts, lowContrast — see
-        _SLIDE_FACTS_JS."""
+        """Per slide: header {text, font} or None, sources [{text, font}], pageTexts, chartTexts — see _SLIDE_FACTS_JS."""
         if self._layout_body.count() == 0:
             return []
-        self.show_layout_tab()  # elementsFromPoint only sees what's on screen
-        return self._layout_body.first.evaluate(_SLIDE_FACTS_JS, MIN_CONTRAST_RATIO)
+        self.show_layout_tab()
+        return self._layout_body.first.evaluate(_SLIDE_FACTS_JS)
 
     def _layout_elements(self) -> list[dict]:
         """[{id, kind: text|table|chart|image|other, text}] for every top-level element of every slide."""
