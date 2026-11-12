@@ -16,7 +16,7 @@ pages/                    # Page Object Model — one class per page/component
   dashboard_page.py
   chat_page.py
   left_nav_page.py        # sidebar: client / project / deliverable creation
-  deliverable_brief_page.py  # "New deliverable" wizard: Brief -> Settings -> Generate
+  deliverable_brief_page.py  # "New deliverable" build card: brief-first framing (dev) or the typed wizard (stage/prod)
   custom_workflow_page.py # "Select analysis units from catalog": pick agents, prompt, framing questions, generate
   deliverable_page.py     # reopened deliverable: per-section Content/Layout tabs, confidence, tag/title
 tests/
@@ -54,7 +54,7 @@ utils/
   env_crypto.py                # generate-key / encrypt / decrypt CLI for .env.* files (Fernet/AES)
   api_client.py                # requests.Session wrapper; attaches request/response to Allure
   api_auth.py                  # api_login(): Auth0 login over plain HTTP -> authenticated APIRequestContext
-  custom_workflow_api.py       # custom-workflow flow over HTTP: catalog -> karapp framing chat -> deliverable -> generate
+  custom_workflow_api.py       # framed deliverables over HTTP: (catalog picks or a brief) -> karapp framing chat -> deliverable -> generate
   custom_workflow_cases.py     # ad-hoc agents/prompt + the 3 saved-structure cases (name, brief, ordered agents) shared by UI and API
   cigno_api.py                 # CignoApi: the app's own endpoints (clients, projects, deliverables, generation)
   slug.py
@@ -92,7 +92,7 @@ separately-scheduled jobs instead of one long-running test:
    `deliverable-manifest-<ENV>.json` (gitignored) — see the `manifest` fixture in the root
    `conftest.py`. Either runner does this, with the same cases (`utils/deliverable_cases.py`):
    - **UI runner** — `pytest tests/ui/deliverables/test_deliverable_generation.py` drives the build
-     wizard in a browser and clicks Generate.
+     card in a browser and clicks Generate.
    - **API runner** — `pytest tests/api/deliverables/test_deliverable_generation_api.py` makes the
      app's own HTTP calls with no browser at all; see
      [Starting deliverables through the API](#starting-deliverables-through-the-api).
@@ -191,6 +191,27 @@ consumes the pending chat results.
 `ENV=dev`/`ENV=stage`/`ENV=prod` LaunchAgent entry points for both jobs live in `scripts/` but are
 gitignored (hardcoded to one laptop's paths); run them directly with `ENV=<env> uv run ...` instead.
 
+### Two build flows: brief-first (dev) and typed (stage / prod)
+
+Since 2026-11 dev has no "Standard project" type picker. A new deliverable opens on a brief box: the
+runners write the case's brief — the type's scope fields appended as `Label: value` lines
+(`compose_brief` in `utils/deliverable_cases.py`) — attach the type's document if it needs one, and
+click **Suggest structure**. Cigno then frames the brief in the work-session chat (the same karapp
+`/map-brief` framing as the custom-workflow flow): a round of scope questions, a pause while it picks the
+sections, then a main idea + storyline round. The runners take each question's `(suggested)` option, or
+the first ("Keep this …") where none is marked, wait for "Cigno mapped your brief: N sections" and click
+**Generate document**. The deliverable is a `custom_project` named "Custom Project deliverable" whatever
+the type; the manifest still records it under the case's type label, so the report is unchanged.
+
+- **UI runner** picks the flow from the page (`DeliverableBriefPage.has_type_picker`).
+- **API runner** goes by `DELIVERABLE_FLOW` (`brief` by default on dev, `typed` elsewhere; set it in the
+  shell to override) and runs the brief-first flow through `CustomWorkflowApi.create_and_generate_from_brief`.
+  That is the framing chat started inside the case's project with a "client and project" context
+  attachment, any document sent inline (base64) as a chat attachment, the chat's own karapp `profile` /
+  `clientId` echoed back, and the org's default deck template filled into every section.
+- Generation time in the report is now read from the karapp execution by run id, since every brief-first
+  run goes through the one custom-project workflow rather than a per-type one.
+
 ### Starting deliverables through the API
 
 `tests/api/deliverables/test_deliverable_generation_api.py` covers the same cases as the UI runner
@@ -207,7 +228,7 @@ Test ids have no `chromium-` prefix (pytest-playwright only adds one to tests th
 unlike the UI runner's `test_generate_deliverable[chromium-vendor-selection]`. Like every
 deliverable run, this starts real, billable generations.
 
-What one case does:
+What one case does in the typed flow (stage / prod):
 
 | Step | Call(s) | Where |
 | --- | --- | --- |

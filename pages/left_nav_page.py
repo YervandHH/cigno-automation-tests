@@ -52,6 +52,10 @@ class LeftNavPage(BasePage):
 
         add_button = self.page.get_by_role("button", name=f"Add deliverable to {project_name}")
         brief = DeliverableBriefPage(self.page)
-        # prod (2026-10-13) skips the "Build a deliverable" step and opens build mode directly
-        self._click_until_visible(add_button, brief.build_a_deliverable_button.or_(brief.standard_project_button))
+        # prod (2026-10-13) skips the "Build a deliverable" step and opens build mode directly; dev (2026-11) opens
+        # straight onto the brief-first card, with no Standard project start
+        self._click_until_visible(
+            add_button,
+            brief.build_a_deliverable_button.or_(brief.standard_project_button).or_(brief.proceed_button).first,
+        )
         return brief

@@ -70,6 +70,7 @@ PYTHON = sys.executable
 
 UI_GENERATION_TEST = "tests/ui/deliverables/test_deliverable_generation.py::test_generate_deliverable"
 API_GENERATION_TEST = "tests/api/deliverables/test_deliverable_generation_api.py::test_generate_deliverable_via_api"
+DELIVERABLE_FLOWS = ("auto", "brief", "typed")
 UI_CUSTOM_WORKFLOW_TEST = "tests/ui/deliverables/test_custom_workflow_generation.py"
 API_CUSTOM_WORKFLOW_TEST = "tests/api/deliverables/test_custom_workflow_api.py"
 # (key, label) of every custom-workflow case: the ad-hoc one plus each saved structure (see utils/custom_workflow_cases)
@@ -134,6 +135,7 @@ def _env_available(env: str) -> bool:
 class Step:
     label: str
     argv: list[str] | None = None
+    env: dict[str, str] = field(default_factory=dict)  # added to the job's environment for this step only
     # wait step: pause until `wait_seconds` after step `wait_from_step` finished (or after the wait starts)
     wait_seconds: int = 0
     wait_from_step: int | None = None
@@ -209,8 +211,16 @@ def _generation_step(options: dict) -> Step:
     if runner == "ui" and _bool(options, "headed"):
         argv.append("--headed")
     label = f"Start {len(types)} deliverable(s) via {runner.upper()}"
+    # Build flow (API runner only — the UI runner reads it off the page): "auto" leaves utils/config.py's per-env
+    # default (brief-first on dev, typed elsewhere); "brief" / "typed" force one, e.g. once stage/prod switch over.
+    flow = options.get("flow", "auto")
+    if flow not in DELIVERABLE_FLOWS:
+        raise OptionError(f"flow must be one of {DELIVERABLE_FLOWS}")
+    env = {"DELIVERABLE_FLOW": flow} if runner == "api" and flow != "auto" else {}
+    if env:
+        label += f" ({flow} flow)"
     # failed cases are recorded in the manifest as "failed" — still worth collecting the rest
-    return Step(label, argv, continue_on_failure=True)
+    return Step(label, argv, env=env, continue_on_failure=True)
 
 
 def _custom_workflow_step(options: dict) -> Step:
@@ -588,7 +598,8 @@ class JobRunner:
                 if step.argv is None:
                     outcome = self._wait(job, step, log)
                 else:
-                    log.write("$ " + " ".join(_display_arg(a) for a in step.argv) + "\n\n")
+                    shown_env = "".join(f"{k}={v} " for k, v in step.env.items())
+                    log.write("$ " + shown_env + " ".join(_display_arg(a) for a in step.argv) + "\n\n")
                     with self.lock:
                         # start under the lock: cancel() either flagged the job first (so it never starts) or
                         # finds this process in self.proc and terminates it
@@ -597,7 +608,7 @@ class JobRunner:
                             proc = subprocess.Popen(
                                 step.argv,
                                 cwd=ROOT_DIR,
-                                env=env,
+                                env={**env, **step.env},
                                 stdout=log,
                                 stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL,

@@ -20,6 +20,18 @@ def document_for_type(type_label: str):
     return matches[0] if matches else FIXTURES_DIR / SAMPLE_DOCUMENT
 
 
+def compose_brief(type_slug: str, prompt: str | None, extra_fields: dict, client_label: str) -> str:
+    """The brief-first flow has no type picker or scope form: the brief is all the app gets, so the type's scope
+    fields go into it as "Label: value" lines, and a type without a stored brief gets a one-line one."""
+    deliverable_type = DELIVERABLE_TYPES[type_slug]
+    lines = [prompt or f"Build a {deliverable_type.label} deliverable for {client_label}."]
+    for scope_field in deliverable_type.scope_fields:
+        value = extra_fields.get(scope_field.key)
+        if value:
+            lines.append(f"{scope_field.label}: {', '.join(value) if isinstance(value, list) else value}")
+    return "\n".join(lines)
+
+
 def _random_brief(type_slug: str):
     candidates = briefs_for(type_slug)
     return random.choice(candidates) if candidates else None

@@ -1,12 +1,10 @@
-import contextlib
 import re
-import time
 from urllib.parse import urlparse
 
 import allure
 from playwright.sync_api import Page, expect
 
-from pages.base_page import BasePage
+from pages.deliverable_brief_page import DeliverableBriefPage
 
 
 def _is_saved_structures_list(response) -> bool:
@@ -17,33 +15,13 @@ def _is_saved_structure_create(response) -> bool:
     return response.request.method == "POST" and urlparse(response.url).path == "/api/custom-projects"
 
 
-class CustomWorkflowPage(BasePage):
+class CustomWorkflowPage(DeliverableBriefPage):
     """The "Select analysis units from catalog" flow of Build a deliverable: pick agents from the catalog, write a
-    prompt, let Cigno frame the brief, answer its questions, then generate."""
-
-    FRAMING_TIMEOUT_S = 420
-    # After the answers are sent the page can keep showing "Starting research…" long after the backend has finished
-    # framing; only a reload brings up the "Ready to generate" card. So: reload every RELOAD_EVERY_S while waiting.
-    RELOAD_EVERY_S = 45
-    MAX_QUESTION_STEPS = 12
+    prompt, then the same framing as the brief-first flow (DeliverableBriefPage): start_framing, answer_questions,
+    generate_document."""
 
     def __init__(self, page: Page):
         super().__init__(page)
-        self.build_a_deliverable_button = page.get_by_role("button", name="Build a deliverable")
-        self.catalog_start_card = page.get_by_test_id("build-start-catalog")
-        self.catalog_panel = page.get_by_test_id("deliverable-catalog-panel")
-        self.brief_textarea = page.get_by_label("Deliverable brief")
-        self.proceed_button = page.get_by_test_id("build-mode-proceed")
-        # one button per question step: "Next" on every question but the last, "Send answers" on the last
-        # Answered steps stay in the chat history, and the live question can be on the page twice (chat + parameters
-        # panel), so only enabled controls identify the live question.
-        self.live_options = page.locator('[role="radiogroup"] [role="radio"]:not([disabled])')
-        self.advance_button = page.locator("button:not([disabled])").filter(
-            has_text=re.compile(r"^(Next|Send answers)$")
-        )
-        self.ready_to_generate = page.get_by_text("Ready to generate")
-        self.generate_button = page.get_by_role("button", name="Generate deliverable")
-        self.send_error = page.get_by_text("Something went wrong while sending your message")
         self.catalog_search = page.get_by_placeholder("Search the catalog")
         self.save_as_template_button = page.get_by_role("button", name="Save as a deliverable template")
         self.structure_name_input = page.get_by_placeholder("e.g. ESG Due Diligence")
@@ -134,67 +112,3 @@ class CustomWorkflowPage(BasePage):
     @allure.step("Write prompt")
     def set_prompt(self, text: str) -> None:
         self.brief_textarea.fill(text)
-
-    @allure.step("Send prompt for framing")
-    def start_framing(self) -> str:
-        """Returns the work-session chat id the framing runs in."""
-        self.proceed_button.click()
-        expect(self.page).to_have_url(re.compile(r"chatId=ccs_"), timeout=30_000)
-        return self.page.url.split("chatId=")[1].split("&")[0]
-
-    def _answer_current_questions(self) -> bool:
-        for group in self.page.get_by_role("radiogroup").all():
-            radios = group.locator('[role="radio"]:not([disabled])')
-            if not radios.count() or group.get_by_role("radio", checked=True).count():
-                continue
-            suggested = radios.filter(has_text="Suggested")
-            (suggested if suggested.count() else radios).first.click()
-        try:
-            expect(self.advance_button.first).to_be_visible(timeout=10_000)
-        except AssertionError:
-            if not self.live_options.count():
-                return False  # the card moved on by itself between the check and now
-            raise
-        self.advance_button.first.click()
-        return True
-
-    @allure.step("Answer the framing questions")
-    def answer_questions(self) -> int:
-        """Picks each question's suggested option until the framing is ready to generate. The questions are
-        written by the model, so nothing about them is assumed beyond radio groups + a Next / Send answers
-        button. Returns how many question steps were answered."""
-        rounds = 0
-        started = time.monotonic()
-        last_activity = time.monotonic()  # last answer sent or reload
-        reloads = 0
-        while time.monotonic() - started < self.FRAMING_TIMEOUT_S:
-            if self.ready_to_generate.is_visible():
-                return rounds
-            if self.send_error.is_visible():
-                allure.attach(self.page.screenshot(), name="framing-error", attachment_type=allure.attachment_type.PNG)
-                raise AssertionError("Framing failed in the app: 'Something went wrong while sending your message'")
-            if self.live_options.count():
-                if rounds >= self.MAX_QUESTION_STEPS:
-                    raise AssertionError(f"Still being asked questions after {rounds} steps")
-                if self._answer_current_questions():
-                    rounds += 1
-                    last_activity = time.monotonic()
-            elif rounds and time.monotonic() - last_activity > self.RELOAD_EVERY_S:
-                reloads += 1
-                if reloads == 1:
-                    allure.attach(
-                        self.page.screenshot(),
-                        name="framing-not-updating-before-reload",
-                        attachment_type=allure.attachment_type.PNG,
-                    )
-                self.page.reload()
-                last_activity = time.monotonic()
-            self.page.wait_for_timeout(1_000)
-        raise AssertionError(f"Framing was not ready to generate after {self.FRAMING_TIMEOUT_S}s")
-
-    @allure.step("Generate deliverable")
-    def generate(self) -> None:
-        expect(self.generate_button.last).to_be_enabled(timeout=10_000)
-        with contextlib.suppress(Exception):
-            allure.attach(self.page.screenshot(), name="ready-to-generate", attachment_type=allure.attachment_type.PNG)
-        self.generate_button.last.click()

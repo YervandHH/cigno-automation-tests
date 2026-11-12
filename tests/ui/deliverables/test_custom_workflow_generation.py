@@ -30,7 +30,7 @@ def _record(manifest, entry, page, error=None):
 
 def _generate_and_check(page, flow):
     with page.expect_response(_is_research_link, timeout=RESEARCH_LINK_TIMEOUT_MS) as link:
-        flow.generate()
+        flow.generate_document()
     assert link.value.ok, f"Linking the deliverable to its run failed: POST /api/research → {link.value.status}"
     assert "/deliverable/" in page.url, f"Not on a deliverable page: {page.url}"
 

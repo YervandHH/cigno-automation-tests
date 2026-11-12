@@ -26,7 +26,8 @@ def cigno_api(api_session) -> CignoApi:
 
 @pytest.fixture
 def api_project(cigno_api: CignoApi):
-    def make(client_label: str) -> tuple[str, str]:
+    def make(client_label: str) -> tuple[str, str, str]:
+        """Returns (project_id, project_name, client_id)."""
         suffix = str(int(time.time() * 1000))
         project_name = f"{client_label} QA Automation Project {suffix}"
 
@@ -34,6 +35,6 @@ def api_project(cigno_api: CignoApi):
             client_id = cigno_api.client_id(client_label)
             if client_id is None:
                 client_id = cigno_api.create_client(client_label, CLIENT_WEBSITES.get(client_label, ""))
-            return cigno_api.create_project(client_id, project_name), project_name
+            return cigno_api.create_project(client_id, project_name), project_name, client_id
 
     return make

@@ -3,7 +3,8 @@ import pytest
 
 from utils import config
 from utils.cigno_api import CignoApi
-from utils.deliverable_cases import BASELINE_PARAMS, document_for_type
+from utils.custom_workflow_api import CustomWorkflowApi
+from utils.deliverable_cases import BASELINE_PARAMS, compose_brief, document_for_type
 
 
 @allure.feature("Deliverable creation")
@@ -34,16 +35,25 @@ def test_generate_deliverable_via_api(
     }
 
     try:
-        project_id, project_name = api_project(client_label)
-        started = cigno_api.create_and_generate_deliverable(
-            project_id=project_id,
-            type_slug=type_slug,
-            brief=brief,
-            extra_fields=extra_fields,
-            document_path=document_path,
-            client_name=client_label,
-            project_name=project_name,
-        )
+        project_id, project_name, client_id = api_project(client_label)
+        if config.DELIVERABLE_FLOW == "brief":
+            # no type to pick: the brief (scope fields folded in) + document go to the framing, which picks the
+            # sections; its questions get their suggested answers
+            entry["question"] = compose_brief(type_slug, prompt, extra_fields, client_label)
+            project = {"id": project_id, "name": project_name, "client_id": client_id, "client_name": client_label}
+            started = CustomWorkflowApi(cigno_api).create_and_generate_from_brief(
+                entry["question"], project, document_path
+            )
+        else:
+            started = cigno_api.create_and_generate_deliverable(
+                project_id=project_id,
+                type_slug=type_slug,
+                brief=brief,
+                extra_fields=extra_fields,
+                document_path=document_path,
+                client_name=client_label,
+                project_name=project_name,
+            )
     except Exception as e:
         manifest.append({**entry, "deliverable_url": None, "status": "failed", "error": str(e)})
         raise
@@ -57,3 +67,9 @@ def test_generate_deliverable_via_api(
             "workflow_id": started["workflow_id"],
         }
     )
+
+    if config.DELIVERABLE_FLOW == "brief":
+        stored = cigno_api.get(f"/api/deliverables/{started['deliverable_id']}")
+        assert stored["project"] == project_id, f"deliverable filed under {stored['project']!r}, not its project"
+        assert stored["project_type"] == "custom_project"
+        assert len(stored["custom_project_agents"]) == len(started["plan"]["tracks"]) > 0

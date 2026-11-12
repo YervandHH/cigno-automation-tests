@@ -4,7 +4,7 @@ import allure
 import pytest
 
 from pages.left_nav_page import LeftNavPage
-from utils.deliverable_cases import BASELINE_PARAMS, document_for_type
+from utils.deliverable_cases import BASELINE_PARAMS, compose_brief, document_for_type
 from utils.deliverable_types import DELIVERABLE_TYPES
 
 # After Generate, the deliverable page starts the karapp run and only then writes the research record that links
@@ -48,17 +48,30 @@ def test_generate_deliverable(
     try:
         _, project_name = client_and_project(client_label)
         brief = left_nav.start_deliverable(project_name)
-        brief.click_build_a_deliverable()
-        brief.click_standard_project()
-        brief.select_type(type_label)
-        if prompt:
-            brief.set_brief(prompt)
-        brief.send_brief()
-        brief.enable_fasttrack()
-        brief.confirm_fasttrack_steps(field_values, prompt_override=prompt, document_path=document_path)
+        if brief.has_type_picker():
+            brief.click_standard_project()
+            brief.select_type(type_label)
+            if prompt:
+                brief.set_brief(prompt)
+            brief.send_brief()
+            brief.enable_fasttrack()
+            brief.confirm_fasttrack_steps(field_values, prompt_override=prompt, document_path=document_path)
+            generate = brief.generate
+        else:
+            # brief-first: no type to pick — the brief (scope fields folded in) is all Cigno gets; it frames it,
+            # asks its questions (suggested answers taken) and picks the sections itself
+            question = compose_brief(type_slug, prompt, extra_fields, client_label)
+            if document_path:
+                brief.attach_document(document_path)
+            brief.set_brief(question)
+            chat_id = brief.start_framing()
+            allure.attach(chat_id, name="work session chat id", attachment_type=allure.attachment_type.TEXT)
+            brief.answer_questions()
+            generate = brief.generate_document
         with logged_in_session_page.expect_response(_is_research_link, timeout=RESEARCH_LINK_TIMEOUT_MS) as link:
-            brief.generate()
+            generate()
         assert link.value.ok, f"Linking the deliverable to its run failed: POST /api/research → {link.value.status}"
+        assert "/deliverable/" in logged_in_session_page.url, f"Not on a deliverable page: {logged_in_session_page.url}"
     except Exception as e:
         manifest.append(
             {

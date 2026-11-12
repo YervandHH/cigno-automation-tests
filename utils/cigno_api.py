@@ -165,10 +165,16 @@ class CignoApi:
         return chat_id
 
     def deck_template_id(self) -> str | None:
-        """The org's default deck template — fetched once per session."""
+        """The org's default deck template — fetched once per session. Without a layout set, the "Org default"
+        the build card preselects: the org's own (`defaultKind: "profile"`) template, else the first listed."""
         if self._deck_template is None:
-            layout = self.get("/api/organization/document-template/layout").get("layout") or {}
-            self._deck_template = (layout.get("templateId"),)
+            data = self.get("/api/organization/document-template/layout")
+            template_id = (data.get("layout") or {}).get("templateId")
+            if not template_id:
+                templates = data.get("templates") or []
+                preferred = next((t for t in templates if t.get("defaultKind") == "profile"), None)
+                template_id = (preferred or (templates[0] if templates else {})).get("templateId")
+            self._deck_template = (template_id,)
         return self._deck_template[0]
 
     def workplan_frameworks(self, project_type: str, deliverable_type: str = DELIVERABLE_TYPE) -> list[str]:
@@ -291,7 +297,7 @@ class CignoApi:
         self.create_research_pointer(deliverable_id, started)
         return {"deliverable_id": deliverable_id, "run_id": started["runId"], "workflow_id": started["workflowId"]}
 
-    def create_research_pointer(self, deliverable_id: str, started: dict) -> None:
+    def create_research_pointer(self, deliverable_id: str, started: dict, title: str | None = None) -> None:
         """Link the deliverable to its karapp run. The deliverable page writes this right after starting the run;
         without it the page has nothing to load — it pulls the finished sections from this run the next time the
         deliverable is opened (which is what the results collector's visit does)."""
@@ -301,8 +307,9 @@ class CignoApi:
             "deliverable": deliverable_id,
             "workflowId": started["workflowId"],
             "runId": started["runId"],
-            # the page titles it after a `name` it never has, so every UI-made record is "Market Entry Research"
-            "title": "Market Entry Research",
+            # the page titles it after a `name` it never has, so every UI-made record is "Market Entry Research" —
+            # except brief-first deliverables, titled "<project name> Research"
+            "title": title or "Market Entry Research",
             "sections": [],
             "status": "in_progress",
             "sseEndpoint": started.get("sseEndpoint"),

@@ -6,6 +6,7 @@ import shutil
 import sys
 import threading
 import time
+import traceback
 import uuid
 from collections import Counter
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -761,6 +762,58 @@ def _font_shrink_issues(deck: DeckRecord) -> list[tuple[str, str]]:
     return issues
 
 
+def _section_failure_diagnostics(
+    page, index: int, tag: str, error: Exception, started_after_s: float, failed_after_s: float
+) -> tuple[str | None, Path | None]:
+    """Logs everything needed to explain a crashed section check — the full traceback, the repo-code step that
+    raised, and which sections were open at that moment — and captures the page as it was. A check that timed out
+    has usually lost its element (another section's open view replaced it, seen on first visits only, 2026-11-10),
+    which the open-section state at failure time shows. Returns (step, screenshot path); never raises."""
+    step = None
+    with contextlib.suppress(Exception):
+        frames = [
+            f
+            for f in traceback.extract_tb(error.__traceback__)
+            if f.filename.startswith(str(config.ROOT_DIR)) and "/.venv/" not in f.filename
+        ]
+        if frames:
+            step = f"{frames[-1].name}() at {Path(frames[-1].filename).name}:{frames[-1].lineno}"
+
+    state = "page state unavailable"
+    with contextlib.suppress(Exception):
+        state = page.evaluate(
+            """(index) => {
+                const sections = [...document.querySelectorAll('.storyline-section')];
+                const open = sections.flatMap((s, i) => s.querySelector('[data-layout-content="true"]') ? [i + 1] : []);
+                const target = sections[index - 1];
+                const tab = target?.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim();
+                const dialogs = document.querySelectorAll('[role="dialog"], [role="tooltip"]').length;
+                return `${sections.length} section(s); open: [${open.join(', ') || 'none'}]; this section `
+                    + (target ? `present, selected tab: ${tab || 'none'}` : 'GONE')
+                    + `; dialogs/tooltips: ${dialogs}; generating: `
+                    + !![...document.querySelectorAll('button')].find(b => /Cancel generation/.test(b.textContent));
+            }""",
+            index,
+        )
+
+    screenshot = None
+    with contextlib.suppress(Exception):
+        EVIDENCE_ASSETS_DIR.mkdir(exist_ok=True)
+        screenshot = EVIDENCE_ASSETS_DIR / f"{uuid.uuid4().hex}.png"
+        page.screenshot(path=str(screenshot), full_page=True)
+        trim_whitespace(screenshot)
+    if screenshot is not None and not screenshot.is_file():
+        screenshot = None
+
+    trace = "".join(traceback.format_exception(error)).rstrip()
+    _log(
+        f"Section check failed: section {index} ({tag}) in {step or 'unknown step'} — started {started_after_s:.1f}s "
+        f"into the deliverable's checks, failed after {failed_after_s:.1f}s; {state}; url {page.url}; "
+        f"screenshot {screenshot or 'not captured'}\n{trace}"
+    )
+    return step, screenshot
+
+
 def check_sections(page, jobs: list[ReviewJob], case_info: dict | None = None) -> dict:
     from pages.deliverable_page import DeliverablePage
 
@@ -778,7 +831,9 @@ def check_sections(page, jobs: list[ReviewJob], case_info: dict | None = None) -
     section_error_key = next((key for _, key in CHECK_ORDER if _check_enabled(key)), "content")
     section_texts: list[content_coherence.SectionText] = []
     deck = DeckRecord(slides=[], source_names=[])
+    checks_started = time.monotonic()
     for index, section in enumerate(deliverable_page.sections(), start=1):
+        section_started = time.monotonic()
         try:
             _check_one_section(section, checks, jobs, section_texts, deck)
         except Exception as e:
@@ -786,8 +841,16 @@ def check_sections(page, jobs: list[ReviewJob], case_info: dict | None = None) -
                 tag = section.tag
             except Exception:
                 tag = f"Section {index}"
+            step, screenshot = _section_failure_diagnostics(
+                page, index, tag, e, section_started - checks_started, time.monotonic() - section_started
+            )
             checks[section_error_key].append(
-                (tag, f"Section check failed: {type(e).__name__}: {str(e).splitlines()[0][:200]}", None)
+                (
+                    tag,
+                    f"Section check failed{f' in {step}' if step else ''}: {type(e).__name__}: "
+                    f"{str(e).splitlines()[0][:200]}",
+                    screenshot,
+                )
             )
 
     if _check_enabled("slide_rules"):

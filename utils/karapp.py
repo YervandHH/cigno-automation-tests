@@ -4,6 +4,8 @@ import requests
 
 from utils import config
 
+# The per-type workflows stage and prod still run (DELIVERABLE_FLOW "typed"). Dev runs everything through the one
+# custom-project workflow, whose runs fetch_execution reads by execution id instead.
 WORKFLOW_ID_BY_TYPE_SLUG = {
     "ai_strategy": "6a22aeecded6fb0a42fbfcdd",
     "product_strategy": "6a1df3c80b4a5be28b45ae02",
@@ -19,8 +21,24 @@ PAGE_SIZE = 100
 MAX_PAGES = 10
 
 
-def fetch_execution(run_id: str, type_slug: str) -> dict | None:
-    workflow_id = WORKFLOW_ID_BY_TYPE_SLUG.get(type_slug)
+def _timing(execution: dict) -> dict:
+    started_at = execution.get("startedAt")
+    completed_at = execution.get("completedAt")
+    generation_seconds = None
+    if started_at and completed_at:
+        # fromisoformat (3.11+) takes the trailing Z and timestamps with or without fractions
+        generation_seconds = (datetime.fromisoformat(completed_at) - datetime.fromisoformat(started_at)).total_seconds()
+    return {"started_at": started_at, "completed_at": completed_at, "generation_seconds": generation_seconds}
+
+
+def fetch_execution(run_id: str, type_slug: str | None = None) -> dict | None:
+    """Start/end/duration of one karapp run. Read straight from the execution by its id — on dev every deliverable
+    runs the one custom-project workflow; failing that, found in the listing of its type's workflow (stage/prod)."""
+    detail = fetch_execution_detail(run_id)
+    if detail and detail.get("success") and detail.get("execution"):
+        return _timing(detail["execution"])
+
+    workflow_id = WORKFLOW_ID_BY_TYPE_SLUG.get(type_slug or "")
     if not workflow_id or not config.KARAPP_API_KEY or not run_id:
         return None
 
@@ -39,19 +57,7 @@ def fetch_execution(run_id: str, type_slug: str) -> dict | None:
 
         for execution in data.get("executions", []):
             if execution.get("executionId") == run_id:
-                started_at = execution.get("startedAt")
-                completed_at = execution.get("completedAt")
-                generation_seconds = None
-                if started_at and completed_at:
-                    # fromisoformat (3.11+) takes the trailing Z and timestamps with or without fractions
-                    generation_seconds = (
-                        datetime.fromisoformat(completed_at) - datetime.fromisoformat(started_at)
-                    ).total_seconds()
-                return {
-                    "started_at": started_at,
-                    "completed_at": completed_at,
-                    "generation_seconds": generation_seconds,
-                }
+                return _timing(execution)
 
         if not data.get("hasMore"):
             return None

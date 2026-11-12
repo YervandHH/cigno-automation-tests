@@ -248,14 +248,14 @@
     </form>
 
     <form class="panel" data-kind="generate" data-tab="Deliverables">
-      <p class="hint">Creates a project per type and starts generation. Results land in the manifest for the report step.</p>
+      <p class="hint">Creates a project per type and starts generation. On dev there is no type picker: each type's brief is framed by Cigno (its questions get the suggested answers) before generating, about 4-5 min per case on either runner. Results land in the manifest for the report step.</p>
       <div data-slot="generation"></div>
       <button class="btn primary" type="submit">Queue generation</button>
       <div class="form-error" role="alert"></div>
     </form>
 
     <form class="panel" data-kind="custom_workflow" data-tab="Custom workflow">
-      <p class="hint">Picks catalog agents (ad-hoc, or a saved structure that is created first if the account lacks it, otherwise used as is), answers the framing questions with the suggested options and starts generation. Roughly 1.5 min per case via API, 3-4 via UI; the started deliverables go into the manifest, so the next report covers them.</p>
+      <p class="hint">Picks catalog agents (ad-hoc, or a saved structure that is created first if the account lacks it, otherwise used as is), answers the framing questions with the suggested options and starts generation. Roughly 3-5 min per case on either runner (dev asks up to three question rounds); the started deliverables go into the manifest, so the next report covers them.</p>
       <div data-slot="custom_workflow"></div>
       <fieldset>
         <legend>Runner</legend>
@@ -400,8 +400,16 @@ function renderSlots() {
     <fieldset>
       <legend>Runner</legend>
       <label class="opt"><input type="radio" name="runner" value="api" checked> API <small>fast, no browser clicks</small></label>
-      <label class="opt"><input type="radio" name="runner" value="ui"> UI <small>drives the build wizard</small></label>
+      <label class="opt"><input type="radio" name="runner" value="ui"> UI <small>drives the build card in a browser</small></label>
       <label class="opt" data-ui-only><input type="checkbox" name="headed"> Show the browser (UI runner)</label>
+      <div class="row" data-api-only>
+        <select name="flow" aria-label="Build flow">
+          <option value="auto" selected>Build flow: auto</option>
+          <option value="brief">Build flow: brief-first</option>
+          <option value="typed">Build flow: typed</option>
+        </select>
+        <span class="muted">auto = brief-first on dev, typed (type picker) on stage/prod. The UI runner detects it from the page.</span>
+      </div>
     </fieldset>
     <fieldset>
       <legend>Deliverable types · ${allNone("types")}</legend>
@@ -450,6 +458,8 @@ function syncForm(form) {
   const runner = $('[name="runner"]:checked', form);
   const headed = $("[data-ui-only]", form);
   if (headed) headed.hidden = runner?.value !== "ui";
+  const flow = $("[data-api-only]", form);
+  if (flow) flow.hidden = runner?.value !== "api";
   const include = $('[name="include_chat"]', form);
   const picker = $("[data-chat-picker]", form);
   if (include && picker) picker.hidden = !include.checked;

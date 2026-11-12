@@ -1,11 +1,15 @@
-"""Create and start a custom-workflow deliverable through the app's own API — the "Select analysis units from
-catalog" flow of Build a deliverable, without the browser.
+"""Create and start a framed deliverable through the app's own API, without the browser. Two entry points:
 
-Same calls the web app makes (captured from a UI run):
+  * custom workflow — the "Select analysis units from catalog" flow: agents (or a saved structure) + a prompt.
+  * brief-first — dev's only build flow since 2026-11: a brief (+ documents) in a project, nothing picked; the
+    framing chooses the sections itself (create_and_generate_from_brief).
 
-  1. GET  /api/custom-projects/eligible-agents        the catalog (agents + output templates)
-  2. POST /api/chat/custom/new + /api/private-work-sessions   a private work session (no project involved)
-  3. POST <karapp>/custom-chats/<id>/send-streaming   "/map-brief <prompt>" + the selected agents; the framing runs
+Same calls the web app makes (captured from UI runs):
+
+  1. GET  /api/custom-projects/eligible-agents        the catalog (agents + output templates) — custom workflow only
+  2. POST /api/chat/custom/new + /api/private-work-sessions   a work session (in the project, for brief-first)
+  3. POST <karapp>/custom-chats/<id>/send-streaming   "/map-brief <prompt>" + context attachments (the selected
+     agents, or the client and project) + documents inline; the framing runs
      as a resumable karapp workflow that stops to ask questions (metadata.pendingInput on the last message)
   4. POST <karapp>/.../send-streaming again           the answers (feedbackAnswer), until the plan comes back
   5. the plan (last message's contentJson) is turned into POST /api/deliverables + POST /api/ai/generate-research-v3
@@ -15,8 +19,11 @@ Karapp is called with the short-lived token from GET /api/ai/karapp-token; the c
 GET /api/chat/custom/load/<chatId>.
 """
 
+import base64
 import json
+import secrets
 import time
+from pathlib import Path
 from typing import Any
 
 import allure
@@ -27,6 +34,21 @@ PROJECT_TYPE = "custom_project"
 FRAMING_TIMEOUT_S = 300
 MAX_QUESTION_ROUNDS = 6
 POLL_INTERVAL_S = 3
+# the "Output template" value meaning "the workflow's default template" — what the brief-first UI sends
+WORKFLOW_DEFAULT_TEMPLATE = "workflow_default"
+# the empty form fields the dev UI's brief-first build stores on every deliverable (captured 2026-11-12)
+BRIEF_FIRST_FORM_DEFAULTS = {
+    "client_name": "",
+    "project_name": "",
+    "audience": [],
+    "business_line": [],
+    "core_banking_system": [],
+    "client_relationship_distribution_system": [],
+    "portfolio_management_system": [],
+    "other_systems_used": [],
+    "technical_considerations": "",
+    "organisational_considerations": "",
+}
 
 
 class CustomWorkflowApi:
@@ -137,10 +159,45 @@ class CustomWorkflowApi:
 
     # --- framing (karapp chat) ---------------------------------------------------------------------------------
 
-    def start_session(self) -> str:
-        chat_id = self.api.post("/api/chat/custom/new", {})["chatId"]
-        self.api.post_ignoring_response("/api/private-work-sessions", {"chatId": chat_id, "title": "New work session"})
+    def start_session(self, project_id: str | None = None) -> str:
+        if project_id is None:
+            chat_id = self.api.post("/api/chat/custom/new", {})["chatId"]
+            self.api.post_ignoring_response(
+                "/api/private-work-sessions", {"chatId": chat_id, "title": "New work session"}
+            )
+            return chat_id
+        chat_id = self.api.post("/api/chat/custom/new", {"projectId": project_id})["chatId"]
+        self.api.post_ignoring_response(
+            "/api/private-work-sessions", {"chatId": chat_id, "title": "New session", "projectId": project_id}
+        )
         return chat_id
+
+    @staticmethod
+    def client_and_project_context(project: dict) -> dict:
+        """What the UI attaches when the brief is written inside a project."""
+        return {
+            "type": "context",
+            "title": "client and project",
+            "body": {
+                "client_id": project["client_id"],
+                "client_name": project["client_name"],
+                "project_id": project["id"],
+                "project_name": project["name"],
+            },
+        }
+
+    @staticmethod
+    def document_attachment(path: Path) -> dict:
+        """A document attached to the brief goes to karapp inline (base64); karapp stores it and the plan refers to
+        it by file name."""
+        content = path.read_bytes()
+        return {
+            "id": f"{path.name}-{len(content)}-{int(time.time() * 1000)}-{secrets.token_hex(3)}",
+            "type": path.suffix.lstrip(".").lower() or "file",
+            "title": path.name,
+            "description": "",
+            "body": {"data": base64.b64encode(content).decode()},
+        }
 
     def _load_chat(self, chat_id: str) -> dict:
         return self.api.get(f"/api/chat/custom/load/{chat_id}")
@@ -148,13 +205,19 @@ class CustomWorkflowApi:
     def _send(self, chat_id: str, payload: dict) -> None:
         """One karapp send-streaming call. The answer is an SSE stream, so the call returns when the stream ends."""
         token = self.api.get("/api/ai/karapp-token")
-        streaming_url = self._load_chat(chat_id).get("streamingUrl")
+        chat = self._load_chat(chat_id)
+        streaming_url = chat.get("streamingUrl")
         if not streaming_url:
             raise CignoApiError(f"Chat {chat_id} has no streamingUrl to send the brief to")
+        # the chat says which karapp profile it runs under (an org's own, e.g. "HPO", on dev since 2026-11) and,
+        # inside a project, the org/client/project/user path karapp files it under — the UI sends both back as is
+        body = {"chatId": chat_id, "debugMode": False, "profile": chat.get("profile") or "old_cigno", **payload}
+        if chat.get("xClientId"):
+            body["clientId"] = chat["xClientId"]
         with allure.step("POST karapp send-streaming"):
             response = self.api.request.post(
                 streaming_url,
-                data={"chatId": chat_id, "debugMode": False, "profile": "old_cigno", **payload},
+                data=body,
                 headers={
                     "Authorization": f"Bearer {token['accessToken']}",
                     "x-client-user-id": self.api.current_user_id(),
@@ -201,18 +264,16 @@ class CustomWorkflowApi:
             lines.append(f"{question['header']}: {option['label']}")
         return "\n".join(lines), {"answers": answers}
 
+    @staticmethod
+    def selection_context(selection: dict) -> dict:
+        """`selection` is module_selection(...) or template_selection(...)."""
+        return {"type": "context", "title": "user selection", "body": selection}
+
     @allure.step("API: frame the brief")
-    def frame_brief(self, selection: dict, prompt: str) -> tuple[str, dict]:
-        """Returns (chat_id, plan) — the plan is the framing's contentJson. `selection` is module_selection(...)
-        or template_selection(...)."""
-        chat_id = self.start_session()
-        self._send(
-            chat_id,
-            {
-                "message": f"/map-brief {prompt}",
-                "attachments": [{"type": "context", "title": "user selection", "body": selection}],
-            },
-        )
+    def frame_brief(self, prompt: str, attachments: list[dict], project_id: str | None = None) -> tuple[str, dict]:
+        """Returns (chat_id, plan) — the plan is the framing's contentJson."""
+        chat_id = self.start_session(project_id)
+        self._send(chat_id, {"message": f"/map-brief {prompt}", "attachments": attachments})
         last = self._wait_for_framing_step(chat_id, after_messages=1)
         for _ in range(MAX_QUESTION_ROUNDS):
             pending = (last.get("metadata") or {}).get("pendingInput")
@@ -229,21 +290,38 @@ class CustomWorkflowApi:
     def create_and_generate(self, agent_names: list[str], prompt: str) -> dict:
         """Agents picked one by one. Returns {"deliverable_id", "run_id", "workflow_id", "chat_id", "plan"} once
         generation has started."""
-        return self._generate(self.module_selection(agent_names), prompt)
+        return self._generate(prompt, [self.selection_context(self.module_selection(agent_names))])
 
     def create_and_generate_from_saved(self, saved: dict, prompt: str | None = None) -> dict:
         """A saved structure picked as a whole; its saved brief is the prompt unless one is given."""
-        return self._generate(self.template_selection(saved), prompt or saved["prompt"])
+        return self._generate(prompt or saved["prompt"], [self.selection_context(self.template_selection(saved))])
 
-    @allure.step("API: create and start custom-workflow deliverable")
-    def _generate(self, selection: dict, prompt: str) -> dict:
-        chat_id, plan = self.frame_brief(selection, prompt)
+    def create_and_generate_from_brief(self, brief: str, project: dict, document_path: Path | None = None) -> dict:
+        """The brief-first flow: a brief written in a project, nothing picked — the framing picks the sections.
+        `project` is {"id", "name", "client_id", "client_name"}. Same return value as create_and_generate."""
+        attachments = [self.client_and_project_context(project)]
+        if document_path:
+            attachments.append(self.document_attachment(document_path))
+        return self._generate(brief, attachments, project)
+
+    @allure.step("API: create and start framed deliverable")
+    def _generate(self, prompt: str, attachments: list[dict], project: dict | None = None) -> dict:
+        chat_id, plan = self.frame_brief(prompt, attachments, project and project["id"])
         user_id = self.api.current_user_id()
         extracted = plan["extracted_data"]
         agents = plan["tracks"]
-        deck_template_id = agents[0].get("templateId") if agents else None
-
-        form_values = {**extracted, "is_independent_type": True}
+        if project:
+            # brief-first, as the dev UI sends it (captured 2026-11-12): deck_template_id "workflow_default" and no
+            # per-section template ids, so the run takes the default template (Backerskeie Dense). Sending the
+            # default's actual id — or leaving deck_template_id out — made every run render Dense Teal instead.
+            deck_template_id = WORKFLOW_DEFAULT_TEMPLATE
+            node_template_id = None
+        else:
+            # catalog picks carry their output template
+            deck_template_id = (agents[0].get("templateId") if agents else None) or self.api.deck_template_id()
+            node_template_id = deck_template_id
+        timeline = extracted.get("timeline")
+        form_values = {**(BRIEF_FIRST_FORM_DEFAULTS if project else {}), **extracted, "is_independent_type": True}
         if deck_template_id:
             form_values["deck_template_id"] = deck_template_id
 
@@ -256,6 +334,8 @@ class CustomWorkflowApi:
             "brief": plan["brief"],
             "status": "draft",
             "goals": extracted["goals"],
+            **({"timeline": timeline} if timeline else {}),
+            **({"project": project["id"]} if project else {}),
             "frameworks": [],
             "chatId": chat_id,
             "created_by": user_id,
@@ -265,7 +345,7 @@ class CustomWorkflowApi:
                     "agentId": track["candidateRefId"],
                     "parentAgentId": "",
                     "name": track["title"],
-                    "templateId": track["templateId"],
+                    "templateId": track["templateId"] or node_template_id or "",
                     "payload": track["payload"],
                 }
                 for track in agents
@@ -274,23 +354,35 @@ class CustomWorkflowApi:
         }
         deliverable_id = self.api.post("/api/deliverables", draft)["deliverable"]["_id"]
 
-        generation_input = _drop_empty(
-            {
-                "project_type": PROJECT_TYPE,
-                "deliverable_name": draft["name"],
-                "deliverable_type": draft["deliverable_type"],
-                "deliverable_language": draft["deliverable_language"],
-                "goals": draft["goals"],
-                "is_independent_type": True,
-                "deck_template_id": deck_template_id,
+        generation_input = {
+            "project_type": PROJECT_TYPE,
+            "deliverable_name": draft["name"],
+            "deliverable_type": draft["deliverable_type"],
+            "deliverable_language": draft["deliverable_language"],
+            "goals": draft["goals"],
+            "is_independent_type": True,
+            "deck_template_id": deck_template_id,
+            "dynamicNodes": [
+                _drop_empty({**node, "templateId": node.get("templateId") or node_template_id})
+                for node in plan["dynamicNodes"]
+            ],
+        }
+        if project:
+            # brief-first, as the dev UI sends it (2026-11): the client and project names, no legacy aliases
+            generation_input |= {
+                "timeline": timeline,
+                "clientName": project["client_name"],
+                "projectName": project["name"],
+            }
+        else:
+            generation_input |= {
                 "projectType": PROJECT_TYPE,
-                "dynamicNodes": [_drop_empty(node) for node in plan["dynamicNodes"]],
                 "deliverableName": draft["name"],
                 "frameworks": [track["candidateRefId"] for track in agents],
                 "deliverableType": draft["deliverable_type"],
                 "deliverable_form_values": form_values,
             }
-        )
+        generation_input = _drop_empty(generation_input)
         started: dict[str, Any] = self.api.post(
             "/api/ai/generate-research-v3",
             {
@@ -303,7 +395,9 @@ class CustomWorkflowApi:
             raise CignoApiError(
                 f"generate-research-v3 for deliverable {deliverable_id} returned no runId/workflowId: {started}"
             )
-        self.api.create_research_pointer(deliverable_id, started)
+        self.api.create_research_pointer(
+            deliverable_id, started, title=f"{project['name']} Research" if project else None
+        )
         return {
             "deliverable_id": deliverable_id,
             "run_id": started["runId"],

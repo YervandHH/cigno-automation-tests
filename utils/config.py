@@ -51,6 +51,11 @@ BASE_URL = os.environ.get("BASE_URL", "https://staging-app.cignoai.com")
 TEST_USER_EMAIL = os.environ.get("TEST_USER_EMAIL_OVERRIDE") or os.environ.get("TEST_USER_EMAIL", "")
 TEST_USER_PASSWORD = os.environ.get("TEST_USER_PASSWORD_OVERRIDE") or os.environ.get("TEST_USER_PASSWORD", "")
 
+# How a deliverable is built. "brief": brief -> Suggest structure -> framing questions -> Generate document — the
+# only flow on dev since 2026-11 (no "Standard project" type picker). "typed": the type picker + fast-track wizard,
+# still what stage and prod show. The UI runner detects it from the page; the API runner goes by this.
+DELIVERABLE_FLOW = os.environ.get("DELIVERABLE_FLOW", "brief" if ENV == "dev" else "typed")
+
 SLACK_BOT_TOKEN = os.environ.get("SLACK_BOT_TOKEN", "")
 TARGET_CHANNEL_ID = os.environ.get("TARGET_CHANNEL_ID", "")
 
