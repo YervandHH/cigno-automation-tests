@@ -79,6 +79,8 @@ CUSTOM_WORKFLOW_CASES = [("adhoc", "Ad-hoc agents (Market Entry + Regulatory Imp
 ]
 COLLECTOR = "scripts/collect_deliverable_results_and_notify.py"
 CHAT_COLLECTOR = "scripts/collect_chat_results.py"
+STATUS_CHECKER = "scripts/check_deliverable_status.py"
+STATUS_CHECK_TIMEOUT_SECONDS = 180
 COMMIT_HISTORY = "scripts/commit_qa_history.py"
 CLEANUP_SCRIPTS = {
     "projects": "scripts/cleanup_old_projects.py",
@@ -790,6 +792,36 @@ def read_manifest(env: str, name: str | None = None) -> dict:
     }
 
 
+def check_manifest_status(env: str, name: str | None = None) -> dict:
+    """Ask the API whether the manifest's deliverables have finished generating (scripts/check_deliverable_status.py).
+    Run as a subprocess: utils.config reads the env when it's imported, so one panel process can't switch it. It
+    uses the env file's account, so deliverables a job made under another account show as "unknown"."""
+    manifest = read_manifest(env, name)
+    if not manifest.get("source"):
+        return {"error": manifest.get("error") or f"no manifest for {env}", "results": []}
+    name = manifest["name"]
+    path = pending_manifest_path(env) if name == PENDING_MANIFEST else archived_manifest_path(env, name)
+    if path is None:
+        return {"error": "no such manifest", "results": []}
+    try:
+        proc = subprocess.run(
+            [PYTHON, STATUS_CHECKER, "--manifest", str(path), "--json"],
+            cwd=ROOT_DIR,
+            env={**os.environ, "ENV": env, "PYTHONPATH": str(ROOT_DIR)},
+            capture_output=True,
+            text=True,
+            timeout=STATUS_CHECK_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return {"error": f"status check took over {STATUS_CHECK_TIMEOUT_SECONDS}s", "results": []}
+    try:
+        data = json.loads(proc.stdout.strip().splitlines()[-1])
+    except (IndexError, json.JSONDecodeError):
+        tail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["no output"]
+        return {"error": f"status check failed: {tail[0][:300]}", "results": []}
+    return {"name": name, "checked_at": _now(), "results": data["results"]}
+
+
 def panel_config() -> dict:
     return {
         "envs": [{"name": e, "available": _env_available(e)} for e in ENVS],
@@ -892,6 +924,10 @@ class Handler(BaseHTTPRequestHandler):
             if not (env := self._env_param(query)):
                 return self._error(HTTPStatus.BAD_REQUEST, "bad env")
             return self._send_json(read_manifest(env, (query.get("name") or [None])[0]))
+        if path == "/api/manifest/status":
+            if not (env := self._env_param(query)):
+                return self._error(HTTPStatus.BAD_REQUEST, "bad env")
+            return self._send_json(check_manifest_status(env, (query.get("name") or [None])[0]))
         if path == "/api/manifests":
             if not (env := self._env_param(query)):
                 return self._error(HTTPStatus.BAD_REQUEST, "bad env")

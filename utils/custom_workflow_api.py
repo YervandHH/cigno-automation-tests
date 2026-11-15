@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import allure
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from utils.cigno_api import DELIVERABLE_LANGUAGE, DELIVERABLE_TYPE, CignoApi, CignoApiError, _drop_empty
 
@@ -203,7 +204,8 @@ class CustomWorkflowApi:
         return self.api.get(f"/api/chat/custom/load/{chat_id}")
 
     def _send(self, chat_id: str, payload: dict) -> None:
-        """One karapp send-streaming call. The answer is an SSE stream, so the call returns when the stream ends."""
+        """One karapp send-streaming call. The answer is an SSE stream, so the call returns when the stream ends — or
+        after FRAMING_TIMEOUT_S if karapp keeps it open: the chat state, polled afterwards, is what decides."""
         token = self.api.get("/api/ai/karapp-token")
         chat = self._load_chat(chat_id)
         streaming_url = chat.get("streamingUrl")
@@ -215,16 +217,26 @@ class CustomWorkflowApi:
         if chat.get("xClientId"):
             body["clientId"] = chat["xClientId"]
         with allure.step("POST karapp send-streaming"):
-            response = self.api.request.post(
-                streaming_url,
-                data=body,
-                headers={
-                    "Authorization": f"Bearer {token['accessToken']}",
-                    "x-client-user-id": self.api.current_user_id(),
-                    "Accept": "text/event-stream",
-                },
-                timeout=FRAMING_TIMEOUT_S * 1000,
-            )
+            try:
+                response = self.api.request.post(
+                    streaming_url,
+                    data=body,
+                    headers={
+                        "Authorization": f"Bearer {token['accessToken']}",
+                        "x-client-user-id": self.api.current_user_id(),
+                        "Accept": "text/event-stream",
+                    },
+                    timeout=FRAMING_TIMEOUT_S * 1000,
+                )
+            except PlaywrightTimeoutError:
+                # seen on dev 2026-11-12: karapp answered 200 but held the stream open past the timeout after the
+                # question answers; the message was accepted, so let the chat polling find the plan (or fail)
+                allure.attach(
+                    f"send-streaming stream still open after {FRAMING_TIMEOUT_S}s; polling the chat instead",
+                    name="send-streaming timeout",
+                    attachment_type=allure.attachment_type.TEXT,
+                )
+                return
             if not response.ok:
                 raise CignoApiError(
                     f"send-streaming failed: {response.status} {response.text()[:500]}", response.status

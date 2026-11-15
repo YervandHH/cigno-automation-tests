@@ -1235,7 +1235,7 @@ _WHAT_WAS_TESTED = {
     ],
     "header": [
         "Verify the deliverable's full name appears in the panel header",
-        "Verify the deliverable's type tag appears in the panel header",
+        "Verify the panel header shows when the deliverable was last updated",
     ],
 }
 

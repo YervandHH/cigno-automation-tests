@@ -117,6 +117,7 @@
     background: var(--canvas); color: var(--text); font: inherit;
   }
   #manifest-select-note { margin-top: 6px; }
+  #generation-note { padding: 10px 18px 0; }
   select:disabled { opacity: 0.5; cursor: not-allowed; }
   textarea {
     width: 100%; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px;
@@ -336,8 +337,9 @@
     <div class="table-wrap"><table><thead><tr><th>Date</th><th>Env</th><th>Built</th><th></th></tr></thead><tbody id="reports"></tbody></table></div>
   </section>
   <section class="card" aria-labelledby="manifest-title">
-    <div class="card-head"><h2 id="manifest-title">Deliverable manifest</h2><span class="note" id="manifest-note"></span></div>
-    <div class="table-wrap"><table><thead><tr><th>Type</th><th>Status</th><th>Runner</th><th>Deliverable</th></tr></thead><tbody id="manifest"></tbody></table></div>
+    <div class="card-head"><h2 id="manifest-title">Deliverable manifest</h2><div class="row"><span class="note" id="manifest-note"></span><button type="button" class="btn small" id="check-generation" title="Ask the API whether each deliverable's generation has finished">Check generation</button></div></div>
+    <div class="note" id="generation-note" hidden></div>
+    <div class="table-wrap"><table><thead><tr><th>Type</th><th>Status</th><th>Generation</th><th>Runner</th><th>Deliverable</th></tr></thead><tbody id="manifest"></tbody></table></div>
   </section>
   </div>
 
@@ -764,15 +766,68 @@ async function refreshManifest() {
     $("#manifest-note").textContent = !data.source ? `none for ${env}` :
       data.source === "pending" ? `pending · waiting for the report step` : `archived · ${data.file.replace(".json", "")}`;
     const statusClass = (s) => ({ started: "running", completed: "passed", failed: "failed", still_generating: "cancelled" })[s] || "pending";
+    const generation = generationStatus[`${env}/${name}`];
     $("#manifest").innerHTML = data.cases.length ? data.cases.map((c) => `
       <tr>
         <td>${esc(c.type_label)}</td>
         <td><span class="pill s-${statusClass(c.status)}">${esc(c.status)}</span>${c.error ? `<div class="note">${esc(c.error.slice(0, 160))}</div>` : ""}</td>
+        <td>${generationCell(generation, c)}</td>
         <td>${esc(c.runner || "ui")}</td>
         <td>${/^https?:\/\//.test(c.deliverable_url || "") ? `<a href="${esc(c.deliverable_url)}" target="_blank" rel="noopener">${esc(c.deliverable_url.split("/").pop())} ↗</a>` : "—"}</td>
-      </tr>`).join("") : `<tr><td colspan="4" class="empty">No deliverables recorded for ${esc(env)}.</td></tr>`;
+      </tr>`).join("") : `<tr><td colspan="5" class="empty">No deliverables recorded for ${esc(env)}.</td></tr>`;
+    renderGenerationNote(generation);
   } catch {}
 }
+
+// "Check generation": the API's word on whether each deliverable finished (scripts/check_deliverable_status.py),
+// kept per env + manifest until checked again — the 15s manifest refresh re-renders it, it doesn't re-ask
+const generationStatus = {};
+const generationClass = { finished: "passed", running: "running", failed: "failed", not_started: "skipped", unknown: "pending" };
+
+function fmtDuration(seconds) {
+  if (seconds == null) return "";
+  const m = Math.floor(seconds / 60), h = Math.floor(m / 60);
+  return h ? `${h}h ${m % 60}m` : `${m}m`;
+}
+
+function generationCell(generation, c) {
+  if (!generation?.results) return `<span class="note">${generation?.checking ? "checking…" : "—"}</span>`;
+  const r = (generation.results || []).find((x) => x.deliverable_url === c.deliverable_url && x.type_label === c.type_label);
+  if (!r) return '<span class="note">—</span>';
+  const label = r.state === "failed" && r.karapp_status ? r.karapp_status : r.state.replace("_", " ");
+  const time = r.seconds == null ? "" : r.completed_at ? `took ${fmtDuration(r.seconds)}` : `${fmtDuration(r.seconds)} so far`;
+  const detail = [time, r.state === "not_started" ? "" : r.error].filter(Boolean).join(" · ");
+  return `<span class="pill s-${generationClass[r.state] || "pending"}">${esc(label)}</span>${detail ? `<div class="note">${esc(detail.slice(0, 160))}</div>` : ""}`;
+}
+
+function renderGenerationNote(generation) {
+  const note = $("#generation-note");
+  const text = !generation ? "" : generation.checking ? "Checking generation status…" : generation.error ? `Generation check failed: ${generation.error}` : (() => {
+    const counts = {};
+    for (const r of generation.results) counts[r.state] = (counts[r.state] || 0) + 1;
+    const parts = ["finished", "running", "failed", "unknown", "not_started"].filter((s) => counts[s]).map((s) => `${counts[s]} ${s.replace("_", " ")}`);
+    return `Generation checked ${fmtTime(generation.checked_at)}: ${parts.join(", ")}.`;
+  })();
+  note.textContent = text;
+  note.hidden = !text;
+}
+
+$("#check-generation").addEventListener("click", async (e) => {
+  const button = e.currentTarget, forEnv = env, name = selectedManifest[env] || "";
+  const key = `${forEnv}/${name}`;
+  generationStatus[key] = { ...generationStatus[key], checking: true };
+  button.disabled = true;
+  refreshManifest();
+  try {
+    const data = await api(`/api/manifest/status?env=${forEnv}${name ? `&name=${encodeURIComponent(name)}` : ""}`);
+    generationStatus[key] = data.error ? { error: data.error } : data;
+  } catch (err) {
+    generationStatus[key] = { error: err.message };
+  } finally {
+    button.disabled = false;
+    if (forEnv === env) refreshManifest();
+  }
+});
 
 $("#manifest-select").addEventListener("change", (e) => {
   selectedManifest[env] = e.target.value;

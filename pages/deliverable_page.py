@@ -11,11 +11,13 @@ from pages.base_page import BasePage
 # This walk adds the separators itself, so the result doesn't depend on which tab is showing: one line per block or
 # table row, table cells joined with " | ". Buttons are app controls, not content, and so is the "Weak points (N)"
 # dropdown under each section: the app's review panel, which repeats the section's own sentences with "Reasons: …"
-# lines when expanded (flagged as a technical leak, manual review 2026-10-23).
+# lines when expanded (flagged as a technical leak, manual review 2026-10-23). Neither is the "Figure colours" legend
+# at the top of the Content tab ("1.2 From the brief 24", dev 2026-11-12): a key to the highlighted figures, not text.
 _READABLE_TEXT_JS = """
 (root) => {
     const isWeakPointsPanel = (el) => el.tagName === 'SECTION'
         && /^\\s*Weak points\\s*\\(\\d+\\)/i.test(el.querySelector('button')?.textContent ?? '');
+    const isFigureLegend = (el) => el.getAttribute('aria-label') === 'Figure colours';
     const BLOCKS = new Set(['P', 'DIV', 'LI', 'UL', 'OL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'TABLE', 'THEAD',
         'TBODY', 'TFOOT', 'TR', 'SECTION', 'ARTICLE', 'BLOCKQUOTE', 'PRE', 'HEADER', 'FOOTER']);
     const CELL_ROLES = new Set(['cell', 'gridcell', 'columnheader', 'rowheader']);
@@ -28,7 +30,7 @@ _READABLE_TEXT_JS = """
         if (node.nodeType !== Node.ELEMENT_NODE) return;
         const tag = node.tagName;
         if (['SCRIPT', 'STYLE', 'TEMPLATE', 'SVG', 'BUTTON'].includes(tag.toUpperCase())) return;
-        if (isWeakPointsPanel(node)) return;
+        if (isWeakPointsPanel(node) || isFigureLegend(node)) return;
         // the root is hidden whenever its tab isn't showing; only skip what's hidden inside it
         if (node !== root && getComputedStyle(node).display === 'none') return;
         if (tag === 'BR') {
@@ -417,7 +419,9 @@ class DeliverableSection:
         if content_container.count() == 0:
             return []
 
-        text = content_container.inner_text().strip().removeprefix("Section’s content").strip()
+        # the readable walk, not inner_text: the "Figure colours" legend above the text would hide an empty or raw
+        # JSON body behind "1.2 From the brief …"
+        text = self.content_text()
         if not text:
             return ["Content tab appears empty."]
         if text.startswith(("{", "[")):
@@ -670,12 +674,17 @@ class DeliverablePage(BasePage):
     def __init__(self, page: Page):
         super().__init__(page)
         self._sections_locator = page.locator(".storyline-section")
+        # the panel header row: the name (full text in its title, the label is truncated) over a "Last updated" stamp,
+        # then the Brief/Document switch and the Report/Close buttons. Since dev 2026-11-12 it is no longer a grid and
+        # no longer shows the deliverable type tag.
         header = page.get_by_role("button", name="Close deliverable").locator(
-            "xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' grid ')][1]"
+            # the nearest ancestor holding both the view switch and the name button (titled, unlike the icon buttons)
+            "xpath=ancestor::div[.//*[@role='tablist' and @aria-label='Deliverable view']"
+            " and .//button[@title and not(@aria-label)]][1]"
         )
-        name_and_type = header.locator("div").first
-        self._header_name_button = name_and_type.locator("button").first
-        self._header_type_tag = name_and_type.locator("span").first
+        name_and_stamp = header.locator("div.flex-col").first
+        self._header_name_button = name_and_stamp.locator("button[title]").first
+        self._header_updated_stamp = name_and_stamp.locator('span[title="Last updated"]')
 
     def header_issues(self) -> list[str]:
         issues = []
@@ -684,8 +693,8 @@ class DeliverablePage(BasePage):
         )
         if not title:
             issues.append("Deliverable name is missing from the panel header.")
-        if self._header_type_tag.count() == 0 or not self._header_type_tag.inner_text().strip():
-            issues.append("Deliverable type tag is missing from the panel header.")
+        if self._header_updated_stamp.count() == 0 or not self._header_updated_stamp.first.inner_text().strip():
+            issues.append("Last-updated time is missing from the panel header.")
         return issues
 
     @allure.step("Get deliverable sections")
