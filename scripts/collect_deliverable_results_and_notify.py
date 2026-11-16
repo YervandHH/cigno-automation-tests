@@ -228,10 +228,38 @@ def collect_checks(page, deliverable_url: str, jobs: list["ReviewJob"], case_inf
     deadline = time.monotonic() + MAX_WAIT_SECONDS
     while time.monotonic() < deadline:
         if not page.get_by_role("button", name="Cancel generation").is_visible():
+            _require_document(page, deliverable_url)
             return "completed", check_sections(page, jobs, case_info)
         page.wait_for_timeout(POLL_SECONDS * 1000)
 
     return "still_generating", _new_checks()
+
+
+class GenerationFailed(Exception):
+    """Generation ended without a document: the page has no sections to check."""
+
+
+def _require_document(page, deliverable_url: str) -> None:
+    # A deliverable whose run failed opens on the Brief view with a "Generate document" button and no sections
+    # (dev 2026-11-15: karapp "Multi-instance execution failed") — checking it would grade an empty page as clean.
+    # A finished one opens on the Document view; switch to it once in case this one didn't.
+    if page.locator(".storyline-section").count():
+        return
+    document_view = page.get_by_role("tablist", name="Deliverable view").get_by_role("tab", name="Document")
+    if document_view.count():
+        document_view.first.click()
+        with contextlib.suppress(Exception):
+            page.wait_for_selector(".storyline-section", timeout=15_000)
+    if page.locator(".storyline-section").count():
+        return
+    from utils.cigno_api import CignoApi
+    from utils.deliverable_status import check_case
+
+    reason = None
+    with contextlib.suppress(Exception):
+        result = check_case(CignoApi(page.request), {"deliverable_url": deliverable_url})
+        reason = f"run {result['karapp_status']}: {result['error']}" if result["error"] else result["karapp_status"]
+    raise GenerationFailed(f"Generation produced no document (no sections){f' — {reason}' if reason else ''}")
 
 
 def collect_grounding(page, document_path: str) -> dict:
@@ -1084,7 +1112,8 @@ def build_workflow_items_and_rows(cases: list[dict]) -> tuple[list[Item], list[l
         status = case["status"]
 
         if status == "failed":
-            doesnt = f"Failed to start: {(case.get('error') or '')[:200]}"
+            # with a deliverable URL it did start: generation or the revisit failed, and the error says which
+            doesnt = f"{'Failed' if case.get('deliverable_url') else 'Failed to start'}: {(case.get('error') or '')[:200]}"
             items.append(Item(type_label, BROKEN, doesnt, severity="S1"))
             rows.append([label_cell, input_used, "Failed", "n/a", "n/a", "", doesnt, "S1", ""])
             continue
@@ -1545,6 +1574,10 @@ def _revisit_worker(worker_cases: list[dict]) -> list[ReviewJob]:
                         f"Visit: {case['type_label']} — {status}, "
                         f"{_format_duration(time.monotonic() - case_started)}"
                     )
+                except GenerationFailed as e:
+                    _log(f"Visit: {case['type_label']} — {e}")
+                    case["status"] = "failed"
+                    case["error"] = str(e)
                 except Exception as e:
                     print(f"{case['type_label']}: revisit failed — {type(e).__name__}: {e}", file=sys.stderr)
                     case["status"] = "failed"

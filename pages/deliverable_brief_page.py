@@ -30,7 +30,9 @@ class DeliverableBriefPage(BasePage):
     STEP_ADVANCE_TIMEOUT_S = 10
     UPLOAD_TIMEOUT_S = 30
 
-    FRAMED_TIMEOUT_S = 540
+    # The pause before the main idea + storyline round (Cigno picking the sections) ran 6-12 min on dev on 2026-11-15
+    # (up to 706s after Suggest structure), plus up to RELOAD_EVERY_S before a reload shows it
+    FRAMED_TIMEOUT_S = 1080
     # After the answers are sent the page can keep showing "Starting research…" long after the backend has finished
     # framing; only a reload brings up the ready card. So: reload every RELOAD_EVERY_S while waiting. (The pause
     # between question rounds, while Cigno picks the sections, is ~1-2 min, so this reloads there too — harmless.)
