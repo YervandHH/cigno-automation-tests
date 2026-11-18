@@ -25,13 +25,19 @@ class ApiLoginError(AssertionError):
     pass
 
 
-def api_login(playwright: Playwright, base_url: str, email: str, password: str) -> APIRequestContext:
+def api_login(
+    playwright: Playwright, base_url: str, email: str, password: str, session_cookie: str | None = SESSION_COOKIE
+) -> APIRequestContext:
+    """`session_cookie`: the cookie that proves the app session. The admin dashboard names its own differently, so
+    pass None there and rely on /api/auth/me alone."""
     # not @allure.step: the decorator records every argument as a step parameter, password included
     with allure.step(f"API login as {email!r}"):
-        return _login(playwright, base_url, email, password)
+        return _login(playwright, base_url, email, password, session_cookie)
 
 
-def _login(playwright: Playwright, base_url: str, email: str, password: str) -> APIRequestContext:
+def _login(
+    playwright: Playwright, base_url: str, email: str, password: str, session_cookie: str | None
+) -> APIRequestContext:
     # dev occasionally takes well over the 30s default to answer a write — don't fail a whole case on one slow response
     context = playwright.request.new_context(base_url=base_url, timeout=REQUEST_TIMEOUT_MS)
     try:
@@ -52,7 +58,7 @@ def _login(playwright: Playwright, base_url: str, email: str, password: str) -> 
 
         cookies = {c["name"] for c in context.storage_state()["cookies"]}
         me = context.get("/api/auth/me", params=QA_PARAMS)
-        if SESSION_COOKIE not in cookies or not me.ok:
+        if (session_cookie and session_cookie not in cookies) or not me.ok:
             raise ApiLoginError(
                 f"no app session after login (landed on {landed.netloc}{landed.path}, /api/auth/me {me.status})"
             )

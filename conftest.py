@@ -122,6 +122,145 @@ def logged_in_context(browser: Browser, base_url: str, credentials: tuple[str, s
     context.close()
 
 
+# ---- throwaway workspaces and users (utils/test_accounts.py) -------------------------------------------------------
+# Everything below is created on demand and deleted again: a test's own data when the test ends, the run's shared
+# workspace when the session ends. What isn't deleted (or a crashed run) stays in .test-data/<run>.json for
+# scripts/cleanup_test_accounts.py.
+
+RUN_SCOPE = "run"
+
+
+@pytest.fixture(scope="session")
+def test_accounts(playwright, browser: Browser):
+    from utils.admin_api import AdminApi
+    from utils.test_accounts import TestAccounts, TestDataRegistry, new_run_id
+
+    accounts = TestAccounts(playwright, browser, AdminApi.login(playwright), TestDataRegistry(new_run_id()))
+    yield accounts
+
+    failures = accounts.cleanup()
+    if failures:
+        warnings.warn(
+            f"Test data not deleted (still in {accounts.registry.path.name}; run scripts/cleanup_test_accounts.py):\n"
+            + "\n".join(failures),
+            stacklevel=2,
+        )
+
+
+class TestData:
+    """One test's view of test_accounts: what it creates is deleted when it ends."""
+
+    __test__ = False
+
+    def __init__(self, accounts, scope: str):
+        self.accounts = accounts
+        self.scope = scope
+
+    def workspace(self):
+        return self.accounts.create_workspace(self.scope)
+
+    def user(self, workspace, role: str, **access):
+        return self.accounts.add_user(workspace, role, self.scope, **access)
+
+    def client(self, workspace, name: str | None = None) -> str:
+        return self.accounts.create_client(workspace, self.scope, name)
+
+    def project(self, workspace, client_id: str, name: str | None = None) -> str:
+        return self.accounts.create_project(workspace, client_id, self.scope, name)
+
+    def invite_to_deliverable(self, workspace, deliverable_id: str, account, role: str = "viewer") -> None:
+        self.accounts.invite_to_deliverable(workspace, deliverable_id, account, role, self.scope)
+
+    def share_deliverable(self, workspace, deliverable_id: str, account, version_major: int | None = None) -> None:
+        self.accounts.share_deliverable(workspace, deliverable_id, account, self.scope, version_major)
+
+    def share_externally(self, workspace, deliverable_id: str) -> str:
+        return self.accounts.share_externally(workspace, deliverable_id, self.scope)
+
+    def public_link(self, workspace, deliverable_id: str) -> str:
+        return self.accounts.public_link(workspace, deliverable_id, self.scope)
+
+
+@pytest.fixture(scope="session")
+def qa_workspace(test_accounts):
+    """One workspace shared by the whole run (its Owner included) — deleted when the session ends. Tests that
+    change workspace-wide state (members count, organization settings) should use fresh_workspace instead."""
+    return test_accounts.create_workspace(RUN_SCOPE)
+
+
+@pytest.fixture
+def test_data(test_accounts, request):
+    data = TestData(test_accounts, request.node.nodeid)
+    yield data
+    failures = test_accounts.cleanup(data.scope)
+    if failures:
+        warnings.warn(f"{request.node.nodeid}: test data not deleted:\n" + "\n".join(failures), stacklevel=2)
+
+
+@pytest.fixture(scope="session")
+def env_workspace(playwright, test_accounts, credentials):
+    """The .env account's own workspace — it has generated deliverables, which fresh workspaces don't. Users,
+    clients and shares a test adds to it are still deleted; the workspace itself is left alone."""
+    from utils.api_auth import api_login
+    from utils.cigno_api import CignoApi
+
+    return test_accounts.attach_workspace(CignoApi(api_login(playwright, config.BASE_URL, *credentials)))
+
+
+@pytest.fixture(scope="session")
+def generated_deliverable(env_workspace) -> str:
+    """Id of a deliverable in env_workspace whose generation finished (karapp says so — the deliverable record
+    itself stays "draft" either way). Newest first."""
+    from utils.deliverable_status import FINISHED, check_case
+
+    api = env_workspace.owner_api
+    found = []
+
+    def walk(node):
+        if node.get("type") == "deliverable":
+            found.append(node.get("id"))
+        for child in node.get("children") or []:
+            walk(child)
+
+    for item in api.menu()["rootItems"]:
+        walk(item)
+    for deliverable_id in sorted(filter(None, found), reverse=True):  # ObjectIds sort by creation time
+        url = f"{config.BASE_URL}/deliverable/{deliverable_id}"
+        if check_case(api, {"deliverable_url": url})["state"] == FINISHED:
+            return deliverable_id
+    pytest.skip("No finished deliverable in the .env account's workspace")
+
+
+@pytest.fixture
+def fresh_workspace(test_data):
+    """A workspace of the test's own, deleted (with all its users) when the test ends."""
+    return test_data.workspace()
+
+
+@pytest.fixture
+def login_as(playwright, browser: Browser, base_url: str):
+    """login_as(account) -> a Page signed in as that account (API login, session cookies handed to a new context)."""
+    from utils.api_auth import api_login
+
+    contexts = []
+
+    def open_page(account) -> Page:
+        api = api_login(playwright, base_url, account.email, account.password)
+        try:
+            context = browser.new_context(base_url=base_url, storage_state=api.storage_state())
+        finally:
+            api.dispose()
+        contexts.append(context)
+        page = context.new_page()
+        page.goto("/dashboard")
+        return page
+
+    yield open_page
+    for context in contexts:
+        with contextlib.suppress(Error):
+            context.close()
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield

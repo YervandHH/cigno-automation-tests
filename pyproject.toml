@@ -30,6 +30,7 @@ pythonpath = ["."]
 markers = [
     "smoke: fast critical-path checks",
     "regression: broader coverage, not run on every commit",
+    "setup: checks of the test-account setup itself (creates and deletes real workspaces/users)",
 ]
 
 [tool.ruff]

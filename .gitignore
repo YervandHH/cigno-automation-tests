@@ -48,3 +48,5 @@ qa-report-history-*.json
 qa-report-pending-history-*.json
 .playwright-mcp/
 /test_inventory.html
+
+.test-data/

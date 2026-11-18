@@ -35,8 +35,17 @@ class LoginPage(BasePage):
     def login(self, email: str, password: str) -> None:
         # not @allure.step: the decorator records every argument as a step parameter, password included
         with allure.step(f"Log in as {email!r}"):
-            self.email_input.fill(email)
-            self.password_input.fill(password)
+            # Auth0's late autofocus can pull focus back to the email box mid-fill, typing the password onto the
+            # email ("…@x.com<password>", password empty) — seen with two browsers logging in at once. Refill until
+            # both fields hold what was typed; compared in Python so a failure never prints the password.
+            for _ in range(3):
+                self.email_input.fill(email)
+                self.password_input.fill(password)
+                if self.email_input.input_value() == email and self.password_input.input_value() == password:
+                    break
+                self.page.wait_for_timeout(500)
+            else:
+                raise AssertionError("Auth0 login form did not keep the typed email/password after 3 attempts")
             self.continue_button.click()
 
     @allure.step("Expect login error")

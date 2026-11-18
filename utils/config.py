@@ -67,3 +67,16 @@ JIRA_BASE_URL = os.environ.get("JIRA_BASE_URL", "https://cigno.atlassian.net")
 JIRA_EMAIL = os.environ.get("JIRA_EMAIL", "")
 JIRA_API_TOKEN = os.environ.get("JIRA_API_TOKEN", "")
 JIRA_PROJECT_KEYS = [k.strip() for k in os.environ.get("JIRA_PROJECT_KEYS", "").split(",") if k.strip()]
+
+# Admin dashboard (Super Admin): one dashboard manages both dev and staging. Test workspaces (consulting firms) and
+# their users are created and deleted through its API — see utils/admin_api.py and utils/test_accounts.py.
+ADMIN_DASHBOARD_URL = os.environ.get("ADMIN_DASHBOARD_URL", "https://staging-dashboard.cignoai.com").rstrip("/")
+ADMIN_DASHBOARD_EMAIL = os.environ.get("ADMIN_DASHBOARD_EMAIL", "")
+ADMIN_DASHBOARD_PASSWORD = os.environ.get("ADMIN_DASHBOARD_PASSWORD", "")
+# The Auth0 organization every test firm is mapped to (the dashboard lists it by name)
+QA_AUTH0_ORGANIZATION = os.environ.get("QA_AUTH0_ORGANIZATION", "Cigno Staging")
+# Test accounts are <local>+<tag>@<domain> of this mailbox, so every invite lands in one inbox and each run's
+# addresses are unique
+QA_ACCOUNT_EMAIL = os.environ.get("QA_ACCOUNT_EMAIL", "")
+# where each run records what it created, so a crashed run can still be cleaned up (scripts/cleanup_test_accounts.py)
+TEST_DATA_DIR = ROOT_DIR / ".test-data"
