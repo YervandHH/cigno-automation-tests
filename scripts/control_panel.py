@@ -93,6 +93,7 @@ COLLECTOR_CHECKS = [
     ("layout", "Layout Tab"),
     ("layout_geometry", "Layout Geometry"),
     ("slide_rules", "Slide Rules"),
+    ("slide_design", "Slide Design"),
     ("content_layout_match", "Content/Layout Match"),
     ("placeholder", "Placeholder Text"),
     ("sources", "Sources"),
@@ -106,7 +107,7 @@ COLLECTOR_CHECKS = [
     ("header", "Header"),
 ]
 # Unchecked unless picked — the collector leaves these out when it isn't given --only-checks (its OPT_IN_CHECKS).
-OPT_IN_CHECKS = {"layout_geometry"}
+OPT_IN_CHECKS = {"layout_geometry", "slide_design"}
 PENDING_MANIFEST = "pending"
 # what load_manifest() in the collector names its archive copies: %Y-%m-%dT%H-%M-%S.json
 ARCHIVED_MANIFEST_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.json$")

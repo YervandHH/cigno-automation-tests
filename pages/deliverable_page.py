@@ -268,9 +268,12 @@ return slidesOf(root).map((slide) => {{
 }}
 """
 
-# Per slide, the facts the slide rules check (criteria B2, B15, B17, D6, B10/B12): the title box's text and font
-# size (pptx "section-header": the slide title, often followed by its subtitle), every sources box's text and font size,
-# page-number text and chart label text.
+# Per slide, the facts the slide rules check (criteria B2, B15, B17, D6, B10/B12, and the "Slide rules for
+# project-eligible agents" doc of 2026-11-18): the title box's text and font size (pptx "section-header": the slide
+# title, often followed by its subtitle), every sources box's text and font size, page-number text, chart label text,
+# every text box's text, whether the slide draws a chart, and per text box how many bold phrases it sets inside
+# regular text. A box set wholly in bold, or a bold lead-in before its text (a card's name, "Takeaway:"), is a label,
+# not emphasis, and isn't counted (8 card names on one slide flagged otherwise, AI Strategy on dev 2026-11-18).
 _SLIDE_FACTS_JS = f"""
 (root) => {{
 {_LAYOUT_HELPERS_JS.strip()}
@@ -293,9 +296,26 @@ return slidesOf(root).map((slide) => {{
         .map(textOf).filter(Boolean);
     const chartTexts = Array.from(slide.querySelectorAll('svg.el:not([data-shape]) text'))
         .map((t) => t.textContent.trim()).filter(Boolean);
+    const textBoxes = leaves.filter((el) => kindOf(el, textOf(el)) === 'text');
+    const boldRuns = (el) => {{
+        let runs = 0, regular = false, inBold = false;
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {{
+            if (!node.textContent.trim()) continue;
+            const bold = (parseInt(getComputedStyle(node.parentElement).fontWeight, 10) || 400) >= 600;
+            if (bold && !inBold && regular) runs += 1;  // a bold lead-in ("Takeaway:", a card's name) is a label
+            if (!bold) regular = true;
+            inBold = bold;
+        }}
+        return runs;
+    }};
     return {{
         header: header ? {{ text: textOf(header), font: maxFont(header) }} : null,
         sources, pageTexts, chartTexts,
+        texts: textBoxes.map(textOf).filter(Boolean),
+        boldRuns: textBoxes.filter((el) => el !== header && el.getAttribute('data-pptx-type') !== 'sources')
+            .map((el) => ({{ text: textOf(el).slice(0, 40), runs: boldRuns(el) }})).filter((b) => b.runs > 0),
+        hasChart: leaves.some((el) => kindOf(el, textOf(el)) === 'chart'),
     }};
 }});
 }}
@@ -517,7 +537,8 @@ class DeliverableSection:
             new_page.close()
 
     def slide_facts(self) -> list[dict]:
-        """Per slide: header {text, font} or None, sources [{text, font}], pageTexts, chartTexts — see _SLIDE_FACTS_JS."""
+        """Per slide: header {text, font} or None, sources [{text, font}], pageTexts, chartTexts, texts,
+        boldRuns [{text, runs}], hasChart — see _SLIDE_FACTS_JS."""
         if self._layout_body.count() == 0:
             return []
         self.show_layout_tab()

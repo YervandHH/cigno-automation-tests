@@ -106,6 +106,7 @@ CHECK_ORDER = [
     ("Layout Tab", "layout"),
     ("Layout Geometry", "layout_geometry"),
     ("Slide Rules", "slide_rules"),
+    ("Slide Design", "slide_design"),
     ("Content/Layout Match", "content_layout_match"),
     ("Placeholder Text", "placeholder"),
     ("Sources", "sources"),
@@ -125,7 +126,9 @@ ONLY_CHECKS: set[str] | None = None
 # check) hasn't been vetted against real runs the way the other checks have, so it doesn't run by default.
 # The two coherence reviews used to be opt-in too; they run by default since 2026-11-03, when several criteria of the
 # Agent QA Lifecycle doc (C1, C4, C17, A2, A6) were added to their prompts.
-OPT_IN_CHECKS = {"layout_geometry"}
+# Slide Design (AI review of the screenshot against the judgement rules of the "Slide rules for project-eligible agents"
+# doc, added 2026-11-18) is opt-in until it has been vetted against real runs too.
+OPT_IN_CHECKS = {"layout_geometry", "slide_design"}
 # C1: the doc asks for action titles of ~15 words; generated titles routinely run 20+, and a cap that low flagged
 # nearly every section (2026-11-03), so only a runaway title of this many words or more is reported.
 TITLE_FAIL_WORDS = 40
@@ -159,6 +162,7 @@ EMPTY_CHECKS = {
     "layout": [],
     "layout_geometry": [],
     "slide_rules": [],
+    "slide_design": [],
     "content_layout_match": [],
     "placeholder": [],
     "sources": [],
@@ -190,6 +194,7 @@ PER_SECTION_CHECK_KEYS = (
     "layout",
     "layout_geometry",
     "slide_rules",
+    "slide_design",
     "content_layout_match",
     "placeholder",
     "sources",
@@ -374,7 +379,7 @@ class ReviewJob:
     """A deferred run_claude() review, with all Playwright-sourced inputs already captured so it
     can execute from a worker thread with no further interaction with the page/section."""
 
-    kind: str  # "visual", "content_layout_match", "section_coherence", "deliverable_coherence", "client_facts", "brief_fidelity"
+    kind: str  # "visual", "slide_design", "content_layout_match", "section_coherence", "deliverable_coherence", "client_facts", "brief_fidelity"
     checks: dict  # the owning case's checks dict — mutated in place once the review completes
     tag: str
     screenshot_path: Path | None = None
@@ -406,6 +411,9 @@ def _run_review_job(job: ReviewJob) -> list[tuple[str, tuple]]:
         if job.kind == "visual":
             issue = review_layout_screenshot(job.screenshot_path.relative_to(config.ROOT_DIR))
             return [("layout", (job.tag, f"Visual review: {issue}", job.screenshot_path))] if issue else []
+        if job.kind == "slide_design":
+            issue = review_slide_design(job.screenshot_path.relative_to(config.ROOT_DIR), job.tag)
+            return [("slide_design", (job.tag, f"Slide design review: {issue}", job.screenshot_path))] if issue else []
         if job.kind == "section_coherence":
             issues = content_coherence.review_section(job.tag, job.title, job.content_text, job.layout_text)
             return [("section_coherence", (job.tag, issue, job.screenshot_path)) for issue in issues]
@@ -508,6 +516,7 @@ def _check_one_section(
     jobs: list[ReviewJob],
     section_texts: list[content_coherence.SectionText],
     deck: "DeckRecord",
+    project_agent: bool = False,
 ) -> None:
     from pages.deliverable_page import FIGURE_RE, UNFILLED_FIGURE_RE, _is_placeholder_text
 
@@ -538,6 +547,7 @@ def _check_one_section(
 
     has_layout_content = section.locator.locator('[data-layout-content="true"]').count() > 0
     want_visual_review = _check_enabled("layout") and CLAUDE_AVAILABLE and has_layout_content
+    want_design_review = _check_enabled("slide_design") and CLAUDE_AVAILABLE and has_layout_content
 
     content_text = layout_text = ""
     if any(_check_enabled(key) for key in ("placeholder", "sources", "slide_rules")) or (
@@ -605,6 +615,9 @@ def _check_one_section(
     if _check_enabled("slide_rules") and slides:
         slide_issues += _title_fidelity_issues(slides[0], title, section.subtitle, content_text)
         slide_issues += _pagination_issues(slides)
+        slide_issues += _doc_slide_rule_issues(
+            tag, slides, layout_text, f"{title}\n{section.subtitle}\n{content_text}", project_agent
+        )
         deck.slides.append((tag, slides))
 
     # One shared screenshot covers the DOM-detected layout issues (if any), the visual review
@@ -617,6 +630,7 @@ def _check_one_section(
         or slide_issues
         or sources_issues
         or want_visual_review
+        or want_design_review
         or want_match_review
         or want_coherence_review
     )
@@ -624,6 +638,8 @@ def _check_one_section(
 
     if want_visual_review:
         jobs.append(ReviewJob(kind="visual", checks=checks, tag=tag, screenshot_path=layout_screenshot))
+    if want_design_review:
+        jobs.append(ReviewJob(kind="slide_design", checks=checks, tag=tag, screenshot_path=layout_screenshot))
     if want_match_review:
         jobs.append(
             ReviewJob(
@@ -759,6 +775,122 @@ def _pagination_issues(slides: list[dict]) -> list[str]:
     return issues
 
 
+# Rules from the "Slide rules for project-eligible agents" doc (2026-11-18). "Overarching" rules hold for every composed
+# slide; "project" rules only for project-eligible (catalog) agents, i.e. this repo's custom workflow cases.
+# Overarching 26: a label naming the slide's form ("CARD GRID", "PERSONA CARDS 1–3") instead of its content.
+_FORM_LABEL_RE = re.compile(
+    r"^(?:card|tile|panel|kpi|figure) (?:grid|row|tiles?)$|^(?:[a-z]+ )?(?:cards?|tiles?|panels?) \d+(?:\s*[–-]\s*\d+)?$",
+    re.IGNORECASE,
+)
+# Overarching 24: scores written as digits ("4/3/3/4") instead of rating marks.
+_DIGIT_SCORES_RE = re.compile(r"(?<![\d/.])[0-5](?:\s*/\s*[0-5]){2,}(?![\d/.])")
+# Project 9: a block id or name ("AB-001") left on the slide.
+_BLOCK_ID_RE = re.compile(r"\b[A-Z]{2}-\d{3}\b")
+# Project 3: what a client-facing slide never shows — a box that is a methodology/assumptions/scope heading, a
+# "Reading:" note, open items, and "n/a" for a missing value. Assumptions and exclusions are allowed on fee or contract
+# sections.
+_METHOD_HEADING_RE = re.compile(
+    r"^(?:methodology|method|approach and method|sources and dating|sources & dating|assumptions|key assumptions"
+    r"|caveats|limitations|scope|perimeter|scope and perimeter|glossary|definitions|open items|calculation)$",
+    re.IGNORECASE,
+)
+_FEE_SECTION_RE = re.compile(r"\b(?:fee|fees|contract|pricing|price|terms)\b", re.IGNORECASE)
+_OPEN_ITEM_RE = re.compile(r"\bto be confirmed\b|\binformation needed\b|\bTBC\b|^reading\s*:", re.IGNORECASE)
+_NA_RE = re.compile(r"(?<![\w/])n/a(?![\w/])", re.IGNORECASE)
+# Project 6: a figure (number with unit, currency or percent) on the slide must come from the section's text.
+_SLIDE_FIGURE_RE = re.compile(
+    r"(?:[$€£¥]|\b(?:USD|EUR|CHF|GBP)\s?)(\d+(?:[.,']\d+)*)|(\d+(?:[.,']\d+)*)\s?(?:%|bn\b|billion\b|m\b|million\b|k\b)",
+    re.IGNORECASE,
+)
+BOLD_PER_SLIDE = 3
+
+
+def _figure_value(raw: str) -> float | None:
+    try:
+        return float(raw.replace(",", "").replace("'", ""))
+    except ValueError:
+        return None
+
+
+def _decimals(raw: str) -> int:
+    raw = raw.replace(",", "").replace("'", "")
+    return len(raw.split(".")[1]) if "." in raw else 0
+
+
+def _invented_figures(layout_texts: list[str], source_text: str) -> list[str]:
+    """Figures on the slide whose value appears nowhere in the section's text, allowing the slide to round a figure
+    (12.34% in the text shown as 12.3% or 12%)."""
+    known = [v for raw in _NUMBER_RE.findall(source_text) if (v := _figure_value(raw)) is not None]
+    invented = []
+    for text in layout_texts:
+        for m in _SLIDE_FIGURE_RE.finditer(text):
+            raw = m.group(1) or m.group(2)
+            value = _figure_value(raw)
+            if value is None:
+                continue
+            places = _decimals(raw)
+            if not any(round(k, places) == value for k in known):
+                invented.append(m.group(0).strip())
+    return list(dict.fromkeys(invented))
+
+
+def _doc_slide_rule_issues(
+    tag: str, slides: list[dict], layout_text: str, source_text: str, project_agent: bool
+) -> list[str]:
+    """The rules of the "Slide rules for project-eligible agents" doc that can be read off the slide's text and DOM
+    without judgement. The rest of its rules are judged on the screenshot by the Slide Design review."""
+    issues = []
+    texts = [t for slide in slides for t in slide.get("texts", [])]
+    all_text = layout_text  # every box including tables, which texts leaves out
+
+    # Overarching 27: em-dashes are replaced by a comma, colon or parentheses (the engine fixes them, so any left is a bug)
+    if dash_lines := [line for line in all_text.splitlines() if "—" in line]:
+        issues.append(f'Em-dash on the slide ("{dash_lines[0][:60]}"); a comma, colon or parentheses belong there.')
+    # Overarching 24
+    if m := _DIGIT_SCORES_RE.search(all_text):
+        issues.append(f'Scores written as digits ("{m.group(0)}") instead of rating marks.')
+    # Overarching 26
+    for text in dict.fromkeys(t for t in texts if _FORM_LABEL_RE.match(t.strip())):
+        issues.append(f'Label names the form, not the content ("{text}").')
+    # Overarching 10: at most one bold phrase per text block and three per slide, outside the title
+    for number, slide in enumerate(slides, start=1):
+        where = f" on slide {number}" if len(slides) > 1 else ""
+        runs = slide.get("boldRuns", [])
+        for box in runs:
+            if box["runs"] > 1:
+                issues.append(f'Text block "{box["text"]}" has {box["runs"]} bold phrases{where} (one at most).')
+        total = sum(box["runs"] for box in runs)
+        if total > BOLD_PER_SLIDE:
+            issues.append(f"{total} bold phrases{where} outside the title ({BOLD_PER_SLIDE} at most per slide).")
+    # Overarching 7 / project 4: the Executive Summary is one slide
+    if "executive summary" in tag.lower() and len(slides) > 1:
+        issues.append(f"Executive Summary runs over {len(slides)} slides; it must be one slide.")
+    # Project 5: market sizing always has its bar chart
+    if "market siz" in tag.lower() and not any(slide.get("hasChart") for slide in slides):
+        issues.append("Market sizing section has no chart; it always shows a bar chart, even with two values.")
+
+    if not project_agent:
+        return issues
+    # Project 9
+    if m := _BLOCK_ID_RE.search(all_text):
+        issues.append(f'Block id "{m.group(0)}" shown on the slide.')
+    # Project 3: client-facing only
+    fee_section = bool(_FEE_SECTION_RE.search(tag))
+    for text in dict.fromkeys(texts):
+        stripped = text.strip().rstrip(":")
+        if _METHOD_HEADING_RE.match(stripped) and not (fee_section and "assumption" in stripped.lower()):
+            issues.append(f'Not client-facing: a "{stripped}" block on the slide.')
+        elif m := _OPEN_ITEM_RE.search(text):
+            issues.append(f'Not client-facing: open item or reading note on the slide ("{m.group(0)}" in "{text[:60]}").')
+    if m := _NA_RE.search(all_text):
+        issues.append(f'Not client-facing: a missing value shown as "{m.group(0)}" instead of leaving the row out.')
+    # Project 6: no made-up figures
+    if invented := _invented_figures(all_text.splitlines(), source_text):
+        shown = ", ".join(invented[:5]) + (f" and {len(invented) - 5} more" if len(invented) > 5 else "")
+        issues.append(f"Figures on the slide that the section's text doesn't have: {shown}.")
+    return issues
+
+
 @dataclass
 class DeckRecord:
     """What check_sections() gathers across sections for the deliverable-level checks."""
@@ -863,7 +995,7 @@ def check_sections(page, jobs: list[ReviewJob], case_info: dict | None = None) -
     for index, section in enumerate(deliverable_page.sections(), start=1):
         section_started = time.monotonic()
         try:
-            _check_one_section(section, checks, jobs, section_texts, deck)
+            _check_one_section(section, checks, jobs, section_texts, deck, bool(case_info.get("project_agent")))
         except Exception as e:
             try:
                 tag = section.tag
@@ -988,6 +1120,72 @@ def _verdict_issue(verdict: str | None, unavailable: str) -> str | None:
 def review_layout_screenshot(image_path: Path) -> str | None:
     verdict = run_claude(f"Review this screenshot for visual defects: {image_path}", VISION_SYSTEM_PROMPT, timeout=120)
     return _verdict_issue(verdict, "visual review unavailable (claude CLI failed or timed out)")
+
+
+# The judgement rules of the "Slide rules for project-eligible agents" doc (2026-11-18) that the Slide Rules check
+# can't read off the DOM: the overarching rules 1-9, 11, 13, 14, 16-23 and the look rules of project rule 9. Layout
+# defects (overlap, cut-off text) are the Layout check's, so they're left out here.
+SLIDE_DESIGN_SYSTEM_PROMPT = (
+    "You are checking a screenshot of one section of an auto-generated consulting deck (one or more slides) against "
+    "the deck's slide design rules. Judge only the slides themselves, not the app chrome around them (sidebar, tabs, "
+    "toolbar, the layout-template buttons above the slide). Flag a rule only when the slide clearly breaks it:\n"
+    "- One structure per set of items: the same items (trends, companies, options) appear twice on a slide, or "
+    "again on a later slide of the section, instead of once in one table with their scores and statuses as marks "
+    "inside it. Allowed: a drawing of the items (tree, waterfall, chart, 2x2) beside one table that adds owners, "
+    "dates or an assessment.\n"
+    "- One reading path: columns side by side and rows stacked on the same slide; a band of figures across the top "
+    "of columns of another kind; a block above columns that spans half of two columns.\n"
+    "- Position implies relationship: blocks in one row or column that are about different subjects.\n"
+    "- Proximity: a label sitting nearer another block than the one it names; a note not directly under the block "
+    "it qualifies.\n"
+    "- Parallel columns: when each column is one entity (a bank, a persona), its figures aren't inside its own "
+    "column, or the columns don't show the same figures in the same order.\n"
+    "- Conclusion beneath: a conclusion or next steps placed as an extra column beside parallel columns instead of "
+    "one line or block beneath them.\n"
+    "- Executive summary: an executive summary that isn't three full-width blocks stacked, each a bold one-sentence "
+    "message with three bullets, or that has figure tiles, columns or a side panel.\n"
+    "- One focal point: two or more elements competing for the eye (two highlighted series, several accent-coloured "
+    "bars), or a highlighted element that doesn't prove the title.\n"
+    "- Colour has one meaning: the accent used on anything but the focal point; red/amber/green used for anything "
+    "but status; a loss in the colour of a gain; a series changing colour between slides; decorative colour.\n"
+    "- One container style: cards and panels mixed, a box inside a box, a dark or accent-filled panel with light "
+    "text, a column header drawn as a dark filled band (it should be a caps label over a thin rule), or a banner "
+    "repeating the title.\n"
+    "- A box fits its content: a box or card more than a third empty.\n"
+    "- Columns start on one line: side-by-side columns starting at different heights, or a column whose header "
+    "isn't at its top.\n"
+    "- Main message first: the block carrying the title's message isn't the left column or top band.\n"
+    "- A chart earns its place: a chart of fewer than three data points (except a market sizing chart, which may "
+    "have two), or a chart whose values are all about the same.\n"
+    "- Big numbers: more than one row of figure tiles on a slide, or figure tiles set larger than the title.\n"
+    "- Same data, same treatment: scores not drawn as Harvey balls, statuses not as status dots, shares not as a "
+    "doughnut, or the same kind of data drawn two different ways in the section.\n"
+    "- Every visual encoding explained: rating marks with no scale key in the section, colour tags or icons with no "
+    "legend.\n"
+    "- Every element carries information: a grid of cards each holding only a word or two and an icon; a company "
+    "logo more than once on a slide.\n"
+    "- Slides never repeat: a later slide of the section showing what an earlier one already shows.\n"
+    '- Figure tiles carry input figures: a tile counting the slide\'s own items ("5 divisions") or stating the '
+    'method\'s settings ("scale 1-5").\n'
+    "- Takeaway: a takeaway line that repeats the title.\n"
+    "Do NOT flag: a matrix, chart or diagram of the items beside cards or a table that add detail on them (allowed "
+    "by the first rule); figure tiles because they restate or derive from each other; cards with a thin accent "
+    "border beside a shaded chart (that is one container style); a note whose topic you'd have placed elsewhere. "
+    "When in doubt, don't flag (a manual trial on 2026-11-18 found those flags weak).\n"
+    "Section being reviewed: {tag}. Do not explain your reasoning, and do not describe things that follow the rules. "
+    'If no rule is clearly broken, your entire response must be just the word "OK" and nothing else. If one is, '
+    "list each problem in one short sentence naming the rule and, when there are several slides, the slide number, "
+    "and do not include the word OK anywhere in your response."
+)
+
+
+def review_slide_design(image_path: Path, tag: str) -> str | None:
+    verdict = run_claude(
+        f"Check this screenshot against the slide design rules: {image_path}",
+        SLIDE_DESIGN_SYSTEM_PROMPT.replace("{tag}", tag),
+        timeout=180,
+    )
+    return _verdict_issue(verdict, "slide design review unavailable (claude CLI failed or timed out)")
 
 
 CONTENT_LAYOUT_MATCH_SYSTEM_PROMPT = (
@@ -1183,6 +1381,20 @@ _WHAT_WAS_TESTED = {
         "section title and subtitle, and it has no figure the section doesn't",
         "Verify page numbers on a section's slides count up by one and never exceed their total",
         "Verify slide titles and sources lines aren't shrunk below the deliverable's usual font size for them",
+        "Verify there are no em-dashes on the slide",
+        "Verify scores aren't written as digits (\"4/3/3/4\") and no label names the form (\"CARD GRID\")",
+        "Verify each text block has at most one bold phrase and each slide at most three, outside the title",
+        "Verify the Executive Summary is one slide and a market sizing section has its chart",
+        "Custom workflows (project-eligible agents): verify the slide is client-facing (no methodology, "
+        "assumptions, scope or glossary block, no \"Reading:\" note or open item, no \"n/a\"), shows no block id "
+        "(\"AB-001\") and has no figure the section's text doesn't",
+    ],
+    "slide_design": [
+        "Verify (via AI review of a screenshot) the slides follow the design rules: one structure per set of "
+        "items, one reading path, one focal point, one meaning per colour, one container style, no box more than "
+        "a third empty, columns starting on one line, main message first, charts of three or more points, one row "
+        "of figure tiles, the same data drawn the same way, scale keys and legends, no decorative card grids, no "
+        "slide repeating another, and no takeaway repeating the title",
     ],
     "sources": [
         "Verify a section that states figures cites a source (a citation or a filled sources box)",
@@ -1545,6 +1757,8 @@ def _case_info(case: dict) -> dict:
         "brief": "" if question.startswith("(default") else question,
         "scope": dict(brief.extra_fields) if brief else {},
         "document_path": case.get("document_path"),
+        # custom workflows are built from catalog (project-eligible) agents, whose slides are client-facing
+        "project_agent": case.get("type_label", "").startswith("Custom workflow:"),
     }
 
 
