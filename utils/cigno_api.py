@@ -177,6 +177,25 @@ class CignoApi:
             self._deck_template = (template_id,)
         return self._deck_template[0]
 
+    def default_output_layout(self) -> str | None:
+        """The org's uploaded template marked default ("Custom" in the brief panel's Output template picker, which
+        preselects it) — None when there is none, and the picker then preselects the system default."""
+        layouts = self.get("/api/organization/document-template/layout").get("layouts") or []
+        return next((layout["templateId"] for layout in layouts if layout.get("isDefault")), None)
+
+    def word_template_id(self) -> str:
+        """The Word template a run picks under "Word documents" in the Output template picker: the org's uploaded
+        Word template marked default, else its first, else the system one ("Cigno default" — "VM Dense template" on
+        dev, 2026-12-06)."""
+        data = self.get("/api/organization/document-template/layout")
+        uploaded = data.get("wordLayouts") or []
+        template = next((t for t in uploaded if t.get("isDefault")), None) or next(
+            iter(uploaded + (data.get("wordTemplates") or [])), None
+        )
+        if not template:
+            raise CignoApiError("The organization has no Word template to generate a Word document with")
+        return template["templateId"]
+
     def workplan_frameworks(self, project_type: str, deliverable_type: str = DELIVERABLE_TYPE) -> list[str]:
         """Mirror of the frontend's getSchemaWorkplanOptions: the brief schema maps the deliverable type to a
         karapp workflow, and every layout-tagged agent block in it is one framework (= one section)."""

@@ -21,6 +21,7 @@ GET /api/chat/custom/load/<chatId>.
 
 import base64
 import json
+import re
 import secrets
 import time
 from pathlib import Path
@@ -37,6 +38,8 @@ MAX_QUESTION_ROUNDS = 6
 POLL_INTERVAL_S = 3
 # the "Output template" value meaning "the workflow's default template" — what the brief-first UI sends
 WORKFLOW_DEFAULT_TEMPLATE = "workflow_default"
+# the storyline round's second question: which of the storyline's sections to keep
+STORYLINE_SECTIONS_QUESTION = "storyline_sections"
 # the empty form fields the dev UI's brief-first build stores on every deliverable (captured 2026-11-12)
 BRIEF_FIRST_FORM_DEFAULTS = {
     "client_name": "",
@@ -266,14 +269,19 @@ class CustomWorkflowApi:
 
     @staticmethod
     def _suggested_answers(pending: dict) -> tuple[str, dict]:
-        """The suggested option of every question — what the UI's one-click path picks. Returns the chat message
-        text and the feedbackAnswer payload."""
+        """The suggested option of every question — what the UI's one-click path picks — and, for the storyline's
+        "Sections to keep" (dev since 2026-11-23; nothing preselected), every section: one would keep just that one.
+        Returns the chat message text and the feedbackAnswer payload, as the UI words them."""
         lines, answers = [], {}
         for question in pending["question"]["questions"]:
             options = question["options"]
-            option = next((o for o in options if "suggested" in o["label"].lower()), options[0])
-            answers[question["id"]] = {"selected": [option["id"]]}
-            lines.append(f"{question['header']}: {option['label']}")
+            if question["id"] == STORYLINE_SECTIONS_QUESTION:
+                picked = options[: question.get("maxSelections") or len(options)]
+            else:
+                picked = [next((o for o in options if "suggested" in o["label"].lower()), options[0])]
+            answers[question["id"]] = {"selected": [o["id"] for o in picked]}
+            labels = ", ".join(re.sub(r"\s*\(suggested\)$", "", o["label"], flags=re.I) for o in picked)
+            lines.append(f"{question['header']}: {labels}")
         return "\n".join(lines), {"answers": answers}
 
     @staticmethod
@@ -308,34 +316,45 @@ class CustomWorkflowApi:
         """A saved structure picked as a whole; its saved brief is the prompt unless one is given."""
         return self._generate(prompt or saved["prompt"], [self.selection_context(self.template_selection(saved))])
 
-    def create_and_generate_from_brief(self, brief: str, project: dict, document_path: Path | None = None) -> dict:
+    def create_and_generate_from_brief(
+        self, brief: str, project: dict, document_path: Path | None = None, output_format: str = "pptx"
+    ) -> dict:
         """The brief-first flow: a brief written in a project, nothing picked — the framing picks the sections.
-        `project` is {"id", "name", "client_id", "client_name"}. Same return value as create_and_generate."""
+        `project` is {"id", "name", "client_id", "client_name"}; `output_format` "word" picks a Word template instead
+        of the presentation one. Same return value as create_and_generate."""
         attachments = [self.client_and_project_context(project)]
         if document_path:
             attachments.append(self.document_attachment(document_path))
-        return self._generate(brief, attachments, project)
+        return self._generate(brief, attachments, project, word=output_format == "word")
 
     @allure.step("API: create and start framed deliverable")
-    def _generate(self, prompt: str, attachments: list[dict], project: dict | None = None) -> dict:
+    def _generate(self, prompt: str, attachments: list[dict], project: dict | None = None, word: bool = False) -> dict:
         chat_id, plan = self.frame_brief(prompt, attachments, project and project["id"])
         user_id = self.api.current_user_id()
         extracted = plan["extracted_data"]
         agents = plan["tracks"]
         if project:
-            # brief-first, as the dev UI sends it (captured 2026-11-12): deck_template_id "workflow_default" and no
-            # per-section template ids, so the run takes the default template (Backerskeie Dense). Sending the
-            # default's actual id — or leaving deck_template_id out — made every run render Dense Teal instead.
-            deck_template_id = WORKFLOW_DEFAULT_TEMPLATE
-            node_template_id = None
+            # brief-first, as the dev UI sends it: the Output template picker preselects the org's default uploaded
+            # template (captured 2026-11-23), sent as deck_template_id and on every section. With none, it sends
+            # "workflow_default" and no per-section ids (captured 2026-11-12), so the run takes the system default
+            # (Backerskeie Dense) — sending that default's actual id, or no deck_template_id, rendered Dense Teal.
+            node_template_id = self.api.default_output_layout()
+            deck_template_id = node_template_id or WORKFLOW_DEFAULT_TEMPLATE
         else:
             # catalog picks carry their output template
             deck_template_id = (agents[0].get("templateId") if agents else None) or self.api.deck_template_id()
             node_template_id = deck_template_id
+        # a Word template picked under "Word documents" (captured 2026-12-06): deck_template_id stays as above, the
+        # Word one goes out as word_template_id and replaces every section's template
+        word_template_id = self.api.word_template_id() if word else None
+        if word_template_id:
+            node_template_id = word_template_id
         timeline = extracted.get("timeline")
         form_values = {**(BRIEF_FIRST_FORM_DEFAULTS if project else {}), **extracted, "is_independent_type": True}
         if deck_template_id:
             form_values["deck_template_id"] = deck_template_id
+        if word_template_id:
+            form_values["word_template_id"] = word_template_id
 
         draft = {
             "name": plan["document_title"],
@@ -357,7 +376,7 @@ class CustomWorkflowApi:
                     "agentId": track["candidateRefId"],
                     "parentAgentId": "",
                     "name": track["title"],
-                    "templateId": track["templateId"] or node_template_id or "",
+                    "templateId": word_template_id or track["templateId"] or node_template_id or "",
                     "payload": track["payload"],
                 }
                 for track in agents
@@ -374,8 +393,9 @@ class CustomWorkflowApi:
             "goals": draft["goals"],
             "is_independent_type": True,
             "deck_template_id": deck_template_id,
+            "word_template_id": word_template_id,
             "dynamicNodes": [
-                _drop_empty({**node, "templateId": node.get("templateId") or node_template_id})
+                _drop_empty({**node, "templateId": word_template_id or node.get("templateId") or node_template_id})
                 for node in plan["dynamicNodes"]
             ],
         }

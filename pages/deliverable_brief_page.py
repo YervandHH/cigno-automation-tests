@@ -21,7 +21,8 @@ class DeliverableBriefPage(BasePage):
     """The build card a new deliverable opens with. Two flows:
 
     * brief-first (dev since 2026-11 — no type picker): write the brief, optionally attach documents, "Suggest
-      structure"; Cigno frames it in the work-session chat, asking question rounds (scope, then main idea +
+      structure" (since 2026-11-19 on dev: "Add deliverable" opens a chat session instead of the build card, and the
+      brief goes in its composer with "Suggest storyline"); Cigno frames it in the work-session chat, asking question rounds (scope, then main idea +
       storyline), then "Generate document". The catalog flow (CustomWorkflowPage) shares everything after the brief.
     * typed (stage / prod): Standard project -> pick a type -> brief -> fast-track wizard -> Generate deliverable.
     """
@@ -40,6 +41,13 @@ class DeliverableBriefPage(BasePage):
     # one per question; dev (2026-11) asks up to three rounds — scope, business case, main idea + storyline — ~15 in all
     MAX_QUESTION_STEPS = 30
     FRAMING_START_ATTEMPTS = 3
+
+    # A framing question's options: a radio group (one answer) or, on dev since 2026-11-23, a checkbox group
+    # ("pick up to N")
+    QUESTION_GROUP = '[role="radiogroup"], [role="group"]:has(> [role="checkbox"])'
+    LIVE_OPTION = '[role="radio"]:not([disabled]), [role="checkbox"]:not([disabled])'
+    # the storyline round's second step (dev since 2026-11-23): which of the storyline's sections to keep
+    SECTIONS_QUESTION_TESTID = "pending-input-question-storyline_sections"
 
     def __init__(self, page: Page):
         super().__init__(page)
@@ -61,11 +69,17 @@ class DeliverableBriefPage(BasePage):
         self.build_mode_panel = page.get_by_test_id("build-mode-panel")
         self.catalog_start_card = page.get_by_test_id("build-start-catalog")
         self.document_input = page.get_by_test_id("build-mode-brief").locator('input[type="file"]')
-        self.proceed_button = page.get_by_test_id("build-mode-proceed")  # "Suggest structure"
+        # the chat-session start on dev since 2026-11-19: the brief in the composer, then "Suggest storyline"
+        self.composer_box = page.get_by_placeholder("Type something here")
+        self.composer_file_input = page.locator("#dashboard-entry-uploader")
+        self.suggest_storyline_button = page.get_by_test_id("composer-assist-suggest-storyline")
+        # "Suggest structure" on the build card; "Suggest storyline" in the chat session
+        self.proceed_button = page.get_by_test_id("build-mode-proceed").or_(self.suggest_storyline_button)
         # one button per question step: "Next" on every question but the last, "Send answers" on the last
         # Answered steps stay in the chat history, and the live question can be on the page twice (chat + parameters
         # panel), so only enabled controls identify the live question.
-        self.live_options = page.locator('[role="radiogroup"] [role="radio"]:not([disabled])')
+        self.question_groups = page.locator(self.QUESTION_GROUP)
+        self.live_options = self.question_groups.locator(self.LIVE_OPTION)
         self.advance_button = page.locator("button:not([disabled])").filter(
             has_text=re.compile(r"^(Next|Send answers)$")
         )
@@ -107,7 +121,8 @@ class DeliverableBriefPage(BasePage):
 
     @allure.step("Paste brief: {text}")
     def set_brief(self, text: str) -> None:
-        self.brief_textarea.fill(text)
+        box = self.composer_box if self.suggest_storyline_button.is_visible() else self.brief_textarea
+        box.fill(text)
 
     @allure.step("Send brief")
     def send_brief(self) -> None:
@@ -245,12 +260,17 @@ class DeliverableBriefPage(BasePage):
     @allure.step("Attach document {path}")
     def attach_document(self, path: str | Path) -> None:
         name = Path(path).name
+        if self.suggest_storyline_button.is_visible():
+            # the chat composer shows the file as a chip titled with its name (uploaded only when the brief is sent)
+            self.composer_file_input.set_input_files(str(path))
+            expect(self.page.get_by_title(name, exact=True)).to_be_visible(timeout=self.UPLOAD_TIMEOUT_S * 1000)
+            return
         self.document_input.set_input_files(str(path))
         expect(self.page.get_by_test_id("build-mode-brief").get_by_text(name)).to_be_visible(
             timeout=self.UPLOAD_TIMEOUT_S * 1000
         )
 
-    @allure.step("Suggest structure (send the brief for framing)")
+    @allure.step("Suggest structure / storyline (send the brief for framing)")
     def start_framing(self) -> str:
         """Returns the work-session chat id the framing runs in."""
         # Right after a new project is created the page is still swapping its URL (…&build=1 -> …) and a click in
@@ -263,13 +283,13 @@ class DeliverableBriefPage(BasePage):
                 break
             except PlaywrightTimeoutError:
                 if attempt == self.FRAMING_START_ATTEMPTS:
-                    raise AssertionError("Suggest structure did not start a work session") from None
+                    raise AssertionError("Suggest structure/storyline did not start a work session") from None
         expect(self.page).to_have_url(re.compile(r"chatId=ccs_"), timeout=30_000)
         return self.page.url.split("chatId=")[1].split("&")[0]
 
     def _live_step_marker(self) -> str:
         """What identifies the live question step: the "QUESTION n OF m" counter plus the live options' text. The
-        wizard re-renders one radio group in place, so this is how to tell the next step has replaced this one."""
+        wizard re-renders one option group in place, so this is how to tell the next step has replaced this one."""
         with contextlib.suppress(Error):
             counters = self.page.get_by_text(re.compile(r"^QUESTION \d+ OF \d+$", re.I)).all_inner_texts()
             return f"{counters[-1] if counters else ''}|{'|'.join(self.live_options.all_inner_texts())}"
@@ -277,16 +297,21 @@ class DeliverableBriefPage(BasePage):
 
     def _answer_current_questions(self) -> bool:
         before = self._live_step_marker()
-        for group in self.page.get_by_role("radiogroup").all():
-            radios = group.locator('[role="radio"]:not([disabled])')
-            if not radios.count() or group.get_by_role("radio", checked=True).count():
+        for group in self.question_groups.all():
+            options = group.locator(self.LIVE_OPTION)
+            if not options.count() or group.locator('[aria-checked="true"]').count():
                 continue
-            # scope questions mark one option "(suggested)"; main idea / storyline offer just "Keep this …"
-            suggested = radios.filter(has_text=re.compile("suggested", re.I))
-            choice = (suggested if suggested.count() else radios).first
-            choice.click()
-            # Next / Send answers with the live question unanswered does nothing, so make sure the pick took
-            expect(choice).to_have_attribute("aria-checked", "true", timeout=5_000)
+            if group.locator(f"xpath=ancestor::fieldset[@data-testid='{self.SECTIONS_QUESTION_TESTID}']").count():
+                # "Sections to keep, in order" comes with every section unticked: keeping the storyline means all
+                choices = options.all()
+            else:
+                # scope questions mark one option "Suggested"; main idea / storyline offer just "Keep this …"
+                suggested = options.filter(has_text=re.compile("suggested", re.I))
+                choices = [(suggested if suggested.count() else options).first]
+            for choice in choices:
+                choice.click()
+                # Next / Send answers with the live question unanswered does nothing, so make sure the pick took
+                expect(choice).to_have_attribute("aria-checked", "true", timeout=5_000)
         try:
             expect(self.advance_button.first).to_be_visible(timeout=10_000)
         except AssertionError:
@@ -311,8 +336,8 @@ class DeliverableBriefPage(BasePage):
     @allure.step("Answer the framing questions")
     def answer_questions(self) -> int:
         """Picks each question's suggested option (else its first) until the framing is ready to generate. The
-        questions are written by the model, so nothing about them is assumed beyond radio groups + a Next / Send
-        answers button. Returns how many question steps were answered."""
+        questions are written by the model, so nothing about them is assumed beyond radio / checkbox groups + a Next /
+        Send answers button. Returns how many question steps were answered."""
         rounds = 0
         started = time.monotonic()
         last_activity = time.monotonic()  # last answer sent or reload
@@ -341,6 +366,18 @@ class DeliverableBriefPage(BasePage):
                 last_activity = time.monotonic()
             self.page.wait_for_timeout(1_000)
         raise AssertionError(f"Framing was not ready to generate after {self.FRAMED_TIMEOUT_S}s")
+
+    @allure.step("Pick a Word template as the output")
+    def select_word_template(self) -> None:
+        """Under "Word documents" in the framing's Output template picker (dev, 2026-12): keeps a Word template that
+        is already picked, else picks the first (an org's uploaded one comes before the system "Cigno default"). A
+        card toggles, so clicking a picked one would unpick it."""
+        cards = self.page.get_by_test_id("framing-word-template-picker").last.get_by_test_id("layout-card")
+        expect(cards.first).to_be_visible(timeout=10_000)
+        picked = cards.and_(self.page.locator('[aria-pressed="true"]'))
+        if not picked.count():
+            cards.first.click()
+        expect(picked).to_have_count(1, timeout=5_000)
 
     @allure.step("Generate document")
     def generate_document(self) -> None:

@@ -613,7 +613,9 @@ def _check_one_section(
 
     slide_issues: list[str] = []
     if _check_enabled("slide_rules") and slides:
-        slide_issues += _title_fidelity_issues(slides[0], title, section.subtitle, content_text)
+        # a Word document's cover page isn't the section's own first page
+        first = next((slide for slide in slides if not slide.get("cover")), slides[0])
+        slide_issues += _title_fidelity_issues(first, title, section.subtitle, content_text)
         slide_issues += _pagination_issues(slides)
         slide_issues += _doc_slide_rule_issues(
             tag, slides, layout_text, f"{title}\n{section.subtitle}\n{content_text}", project_agent
@@ -803,6 +805,7 @@ _SLIDE_FIGURE_RE = re.compile(
     re.IGNORECASE,
 )
 BOLD_PER_SLIDE = 3
+WORD_EXEC_SUMMARY_PAGES = 2
 
 
 def _figure_value(raw: str) -> float | None:
@@ -862,9 +865,16 @@ def _doc_slide_rule_issues(
         total = sum(box["runs"] for box in runs)
         if total > BOLD_PER_SLIDE:
             issues.append(f"{total} bold phrases{where} outside the title ({BOLD_PER_SLIDE} at most per slide).")
-    # Overarching 7 / project 4: the Executive Summary is one slide
-    if "executive summary" in tag.lower() and len(slides) > 1:
-        issues.append(f"Executive Summary runs over {len(slides)} slides; it must be one slide.")
+    # Overarching 7 / project 4: the Executive Summary is one slide. A Word document's may run over two pages (confirmed
+    # 2026-12-06), its cover page not counted.
+    content_slides = [slide for slide in slides if not slide.get("cover")]
+    if any(slide.get("doc") for slide in slides):
+        if "executive summary" in tag.lower() and len(content_slides) > WORD_EXEC_SUMMARY_PAGES:
+            issues.append(
+                f"Executive Summary runs over {len(content_slides)} pages; it must fit on {WORD_EXEC_SUMMARY_PAGES}."
+            )
+    elif "executive summary" in tag.lower() and len(content_slides) > 1:
+        issues.append(f"Executive Summary runs over {len(content_slides)} slides; it must be one slide.")
     # Project 5: market sizing always has its bar chart
     if "market siz" in tag.lower() and not any(slide.get("hasChart") for slide in slides):
         issues.append("Market sizing section has no chart; it always shows a bar chart, even with two values.")

@@ -4,6 +4,7 @@ import allure
 import pytest
 
 from pages.left_nav_page import LeftNavPage
+from utils import config
 from utils.deliverable_cases import BASELINE_PARAMS, compose_brief, document_for_type
 from utils.deliverable_types import DELIVERABLE_TYPES
 
@@ -44,11 +45,14 @@ def test_generate_deliverable(
         if (value := extra_fields.get(scope_field.key)) is not None
     }
     document_path = str(document_for_type(type_label)) if required_document else None
+    output_format = config.output_format(type_slug)
 
     try:
         _, project_name = client_and_project(client_label)
         brief = left_nav.start_deliverable(project_name)
         if brief.has_type_picker():
+            if output_format != "pptx":
+                pytest.skip(f"output format {output_format!r} is a brief-first option; this env has the typed flow")
             brief.click_standard_project()
             brief.select_type(type_label)
             if prompt:
@@ -67,6 +71,8 @@ def test_generate_deliverable(
             chat_id = brief.start_framing()
             allure.attach(chat_id, name="work session chat id", attachment_type=allure.attachment_type.TEXT)
             brief.answer_questions()
+            if output_format == "word":
+                brief.select_word_template()
             generate = brief.generate_document
         with logged_in_session_page.expect_response(_is_research_link, timeout=RESEARCH_LINK_TIMEOUT_MS) as link:
             generate()
@@ -81,6 +87,7 @@ def test_generate_deliverable(
                 "status": "failed",
                 "error": str(e),
                 "document_path": document_path,
+                "output_format": output_format,
             }
         )
         raise
@@ -92,5 +99,6 @@ def test_generate_deliverable(
                 "deliverable_url": logged_in_session_page.url,
                 "status": "started",
                 "document_path": document_path,
+                "output_format": output_format,
             }
         )

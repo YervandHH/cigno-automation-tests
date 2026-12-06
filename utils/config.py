@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import warnings
 from pathlib import Path
@@ -55,6 +56,19 @@ TEST_USER_PASSWORD = os.environ.get("TEST_USER_PASSWORD_OVERRIDE") or os.environ
 # only flow on dev since 2026-11 (no "Standard project" type picker). "typed": the type picker + fast-track wizard,
 # still what stage and prod show. The UI runner detects it from the page; the API runner goes by this.
 DELIVERABLE_FLOW = os.environ.get("DELIVERABLE_FLOW", "brief" if ENV == "dev" else "typed")
+
+# Output document per deliverable type, brief-first flow only: "pptx" (the Presentations template, the default) or
+# "word" (a Word template, picked under "Word documents" in the framing's Output template picker). JSON
+# {type_slug: format}, e.g. '{"ai_strategy": "word"}' — set by the control panel's per-type Output picker.
+OUTPUT_FORMATS = ("pptx", "word")
+_output_formats = json.loads(os.environ.get("OUTPUT_FORMATS") or "{}")
+if not isinstance(_output_formats, dict) or any(v not in OUTPUT_FORMATS for v in _output_formats.values()):
+    raise ValueError(f"OUTPUT_FORMATS must map deliverable type slugs to one of {OUTPUT_FORMATS}")
+
+
+def output_format(type_slug: str) -> str:
+    return _output_formats.get(type_slug, "pptx")
+
 
 SLACK_BOT_TOKEN = os.environ.get("SLACK_BOT_TOKEN", "")
 TARGET_CHANNEL_ID = os.environ.get("TARGET_CHANNEL_ID", "")

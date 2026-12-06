@@ -1,81 +1,81 @@
 {
   "client": "BNP Paribas",
-  "verified_at": "2026-11-03",
+  "verified_at": "2026-12-06",
   "facts": [
     {
-      "fact": "Group revenues were EUR 13,757m in 3Q26, up 9.5% on 3Q25.",
+      "fact": "Net income, Group share: EUR 3,456m for Q3 2026, up 13.5% on Q3 2025.",
       "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "3Q26 (quarter ended 30 Sep 2026)"
+      "as_of": "Q3 2026"
     },
     {
-      "fact": "Group operating income was EUR 4,756m in 3Q26, up 17.7% on 3Q25.",
+      "fact": "Revenues: EUR 13,757m for Q3 2026, up 9.5% on Q3 2025.",
       "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "3Q26"
+      "as_of": "Q3 2026"
     },
     {
-      "fact": "Net income, Group share, was EUR 3,456m in 3Q26, up 13.5% on 3Q25.",
+      "fact": "Operating income: EUR 4,756m for Q3 2026, up 17.7% on Q3 2025.",
       "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "3Q26"
+      "as_of": "Q3 2026"
     },
     {
-      "fact": "Group revenues were EUR 41,904m for 9M26, up 10.0% on 9M25.",
+      "fact": "Revenues: EUR 41,904m for 9M 2026, up 10.0% on 9M 2025.",
       "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "9M26 (nine months to 30 Sep 2026)"
+      "as_of": "9M 2026"
     },
     {
-      "fact": "Net income, Group share, was EUR 11,018m for 9M26, up 19.1% on 9M25.",
+      "fact": "Net income: EUR 11,018m for 9M 2026, up 19.1% on 9M 2025.",
       "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "9M26"
+      "as_of": "9M 2026"
     },
     {
-      "fact": "Pre-tax income was EUR 15,732m for 9M26, up 20.3% on 9M25.",
+      "fact": "CET1 ratio: 12.9% at 30 September 2026. Total assets: EUR 3,136.9bn.",
       "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "9M26"
+      "as_of": "30 September 2026"
     },
     {
-      "fact": "The CET1 ratio was 12.9% at 30 September 2026. This includes about 15bp of impact from the Athlon acquisition.",
+      "fact": "The group reports three operating divisions: Corporate & Institutional Banking (CIB), Commercial, Personal Banking & Services (CPBS), and Investment & Protection Services (IPS).",
       "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "30 Sep 2026"
+      "as_of": "Q3 2026"
     },
     {
-      "fact": "Total assets were EUR 3,136.9bn at 30 September 2026, against EUR 2,793.0bn at end-2025.",
+      "fact": "Division revenues in Q3 2026: CIB EUR 5,201m, CPBS EUR 6,863m, IPS EUR 1,993m.",
       "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "30 Sep 2026"
+      "as_of": "Q3 2026"
     },
     {
-      "fact": "The group reports three operating divisions: Corporate & Institutional Banking (CIB), Commercial, Personal Banking & Services (CPBS), and Investment & Protection Services (IPS). Their 3Q26 revenues were EUR 5,201m, EUR 6,863m and EUR 1,993m respectively.",
-      "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "3Q26"
+      "fact": "Net income, Group share: EUR 12,225m for FY2025, up 4.6% on FY2024.",
+      "source": "https://webdisclosure.com/press-release/bnp-paribas-epa-bnp-4th-quarter-and-full-year-2025-pLf3lKIYRLP",
+      "as_of": "FY2025"
     },
     {
-      "fact": "Assets under management at IPS were EUR 2,549bn. The release says the AXA IM integration is on track.",
-      "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "30 Sep 2026"
+      "fact": "Revenues: EUR 51,223m for FY2025, up 4.9% on FY2024. Operating income: EUR 16,296m.",
+      "source": "https://webdisclosure.com/press-release/bnp-paribas-epa-bnp-4th-quarter-and-full-year-2025-pLf3lKIYRLP",
+      "as_of": "FY2025"
     },
     {
-      "fact": "The cost/income ratio was 58.3% in 3Q26, and the cost of risk was 39bp of customer loans outstanding.",
-      "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "3Q26"
+      "fact": "Total assets: EUR 2,792,981m. CET1 ratio: 12.6%.",
+      "source": "https://webdisclosure.com/press-release/bnp-paribas-epa-bnp-4th-quarter-and-full-year-2025-pLf3lKIYRLP",
+      "as_of": "31 December 2025"
     },
     {
-      "fact": "Arval completed its acquisition of Athlon on 31 July 2026.",
+      "fact": "BNP Paribas announced a EUR 1.3bn share buyback programme to start in November 2026.",
       "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "31 Jul 2026"
+      "as_of": "28 October 2026"
     },
     {
-      "fact": "The sale of the Moroccan subsidiary BMCI is expected to complete in Q4 2026, with a positive CET1 impact of about 15bp. An agreement to acquire a stake of about 26% in IndiaFirst Life Insurance has been signed, with completion targeted for 2027.",
-      "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "Q3 2026 release (28 Oct 2026)"
+      "fact": "BNP Paribas shares are listed on Euronext Paris (XPAR) under ISIN FR0000131104.",
+      "source": "https://live.euronext.com/en/product/equities/FR0000131104-XPAR/company-information",
+      "as_of": "2026-12-06"
     },
     {
-      "fact": "An interim dividend of EUR 3.23 per share was paid on 28 September 2026. A EUR 1.3bn share buyback, authorised by the ECB, is due to start in November 2026.",
-      "source": "https://www.webdisclosure.com/press-release/pr-3q26-group-results-5X0kpjgGgUf",
-      "as_of": "Sep–Nov 2026"
+      "fact": "BNP Paribas Cardif completed the acquisition of AXA Investment Managers on 1 July 2025. AXA received EUR 5.1bn in cash for 100% of AXA IM. The combined asset manager has about EUR 1.5 trillion of assets under management.",
+      "source": "https://www.axa.com/press/press-releases/axa-completes-the-sale-of-axa-investment-managers-to-bnp-paribas",
+      "as_of": "1 July 2025"
     },
     {
-      "fact": "Jean-Laurent Bonnafé is Chief Executive Officer, and Jean Lemierre chaired the Board meeting of 22 July 2026 that approved the H1 2026 results. The release says a 2030 strategic plan will be presented in February 2027. The page does not state when either of them took office.",
-      "source": "https://mondovisione.com/news/bnp-paribas-group-results-as-of-30-june-2026-2026723/",
-      "as_of": "23 Jul 2026"
+      "fact": "Arval, a BNP Paribas subsidiary, completed the acquisition of Athlon, formerly part of Mercedes-Benz Group, on 31 July 2026. The combined fleet is 2.3 million vehicles. The estimated CET1 impact is about -13 bps.",
+      "source": "https://www.trivano.com/persbericht/bnp-paribas-group-arval-completes-the-acquisition-of-athlon-749750.html",
+      "as_of": "31 July 2026"
     }
   ]
 }

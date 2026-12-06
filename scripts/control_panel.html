@@ -110,6 +110,10 @@
   label.opt { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; padding: 3px 0; cursor: pointer; }
   label.opt input { margin-top: 3px; accent-color: var(--accent); }
   label.opt small { color: var(--text-faint); }
+  .type-checks { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .type-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .type-row label.opt { flex: 1; min-width: 0; }
+  .type-row select { width: auto; flex: none; padding: 2px 6px; font-size: 13px; }
   .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .linkbtn { border: 0; background: none; color: var(--accent); padding: 0; font-size: 13px; font-weight: 600; }
   select {
@@ -339,7 +343,7 @@
   <section class="card" aria-labelledby="manifest-title">
     <div class="card-head"><h2 id="manifest-title">Deliverable manifest</h2><div class="row"><span class="note" id="manifest-note"></span><button type="button" class="btn small" id="check-generation" title="Ask the API whether each deliverable's generation has finished">Check generation</button></div></div>
     <div class="note" id="generation-note" hidden></div>
-    <div class="table-wrap"><table><thead><tr><th>Type</th><th>Status</th><th>Generation</th><th>Runner</th><th>Deliverable</th></tr></thead><tbody id="manifest"></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Type</th><th>Status</th><th>Generation</th><th>Runner</th><th>Output</th><th>Deliverable</th></tr></thead><tbody id="manifest"></tbody></table></div>
   </section>
   </div>
 
@@ -396,6 +400,15 @@ function allNone(name) {
   return `<button type="button" class="linkbtn" data-all="${name}">All</button> · <button type="button" class="linkbtn" data-none="${name}">None</button>`;
 }
 
+// one row per deliverable type: its checkbox plus the output document it generates (data-format selects, collected
+// into options.output_formats by formOptions)
+function typeRows(items) {
+  return items.map((it) => `<div class="type-row">${checkboxes("types", [it])}<select data-format="${esc(it.value)}" aria-label="Output for ${esc(it.label)}"><option value="pptx" selected>PPTX</option><option value="word">Word</option></select></div>`).join("");
+}
+function allFormats() {
+  return `<button type="button" class="linkbtn" data-all-format="pptx">all PPTX</button> · <button type="button" class="linkbtn" data-all-format="word">all Word</button>`;
+}
+
 function renderSlots() {
   const types = config.deliverable_types.map((t) => ({ value: t.slug, label: t.label, note: t.requires_document ? "+ PDF" : "" }));
   const generation = `
@@ -414,8 +427,9 @@ function renderSlots() {
       </div>
     </fieldset>
     <fieldset>
-      <legend>Deliverable types · ${allNone("types")}</legend>
-      <div class="checks">${checkboxes("types", types)}</div>
+      <legend>Deliverable types · ${allNone("types")} · output: ${allFormats()}</legend>
+      <div class="checks type-checks">${typeRows(types)}</div>
+      <div class="muted" style="font-size:13px;margin-top:6px">Output = the document each type generates: a presentation, or a Word document (a Word template picked in the Output template picker). Brief-first flow only — a Word case is skipped on the typed flow.</div>
     </fieldset>`;
   const report = `
     <fieldset>
@@ -446,6 +460,8 @@ function renderSlots() {
     form.addEventListener("click", (e) => {
       const all = e.target.dataset.all, none = e.target.dataset.none;
       if (all || none) $$(`[name="${all || none}"]`, form).forEach((cb) => (cb.checked = !!all));
+      const format = e.target.dataset.allFormat;
+      if (format) $$("select[data-format]", form).forEach((sel) => (sel.value = format));
     });
     form.addEventListener("change", () => syncForm(form));
     form.addEventListener("input", (e) => e.target.matches("textarea") && syncForm(form));
@@ -490,7 +506,9 @@ function formOptions(form) {
   for (const cb of $$('input[type="checkbox"]', form).filter((cb) => cb.value === "on")) options[cb.name] = cb.checked;
   for (const radio of $$('input[type="radio"]:checked', form)) options[radio.name] = radio.value;
   for (const num of $$('input[type="number"]', form)) options[num.name] = Number(num.value);
-  for (const sel of $$("select", form)) options[sel.name] = sel.value;
+  for (const sel of $$("select[name]", form)) options[sel.name] = sel.value;
+  const formats = $$("select[data-format]", form);
+  if (formats.length) options.output_formats = Object.fromEntries(formats.map((sel) => [sel.dataset.format, sel.value]));
   for (const area of $$("textarea", form)) {
     const lines = area.value.split("\n").map((l) => l.trim()).filter(Boolean);
     if (lines.length) options[area.name] = lines;
@@ -773,8 +791,9 @@ async function refreshManifest() {
         <td><span class="pill s-${statusClass(c.status)}">${esc(c.status)}</span>${c.error ? `<div class="note">${esc(c.error.slice(0, 160))}</div>` : ""}</td>
         <td>${generationCell(generation, c)}</td>
         <td>${esc(c.runner || "ui")}</td>
+        <td>${c.output_format === "word" ? "Word" : "PPTX"}</td>
         <td>${/^https?:\/\//.test(c.deliverable_url || "") ? `<a href="${esc(c.deliverable_url)}" target="_blank" rel="noopener">${esc(c.deliverable_url.split("/").pop())} ↗</a>` : "—"}</td>
-      </tr>`).join("") : `<tr><td colspan="5" class="empty">No deliverables recorded for ${esc(env)}.</td></tr>`;
+      </tr>`).join("") : `<tr><td colspan="6" class="empty">No deliverables recorded for ${esc(env)}.</td></tr>`;
     renderGenerationNote(generation);
   } catch {}
 }

@@ -71,6 +71,7 @@ PYTHON = sys.executable
 UI_GENERATION_TEST = "tests/ui/deliverables/test_deliverable_generation.py::test_generate_deliverable"
 API_GENERATION_TEST = "tests/api/deliverables/test_deliverable_generation_api.py::test_generate_deliverable_via_api"
 DELIVERABLE_FLOWS = ("auto", "brief", "typed")
+OUTPUT_FORMATS = ("pptx", "word")  # mirrors utils/config.py OUTPUT_FORMATS
 UI_CUSTOM_WORKFLOW_TEST = "tests/ui/deliverables/test_custom_workflow_generation.py"
 API_CUSTOM_WORKFLOW_TEST = "tests/api/deliverables/test_custom_workflow_api.py"
 # (key, label) of every custom-workflow case: the ad-hoc one plus each saved structure (see utils/custom_workflow_cases)
@@ -222,6 +223,16 @@ def _generation_step(options: dict) -> Step:
     env = {"DELIVERABLE_FLOW": flow} if runner == "api" and flow != "auto" else {}
     if env:
         label += f" ({flow} flow)"
+    # output document per type (utils/config.py OUTPUT_FORMATS); PPTX is the default, so only Word picks are passed
+    formats = options.get("output_formats") or {}
+    if not isinstance(formats, dict) or any(
+        slug not in all_types or value not in OUTPUT_FORMATS for slug, value in formats.items()
+    ):
+        raise OptionError(f"output_formats must map deliverable types to one of {OUTPUT_FORMATS}")
+    word = [t for t in types if formats.get(t) == "word"]
+    if word:
+        env["OUTPUT_FORMATS"] = json.dumps(dict.fromkeys(word, "word"))
+        label += f" — {len(word)} as Word"
     # failed cases are recorded in the manifest as "failed" — still worth collecting the rest
     return Step(label, argv, env=env, continue_on_failure=True)
 

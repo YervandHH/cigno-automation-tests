@@ -209,6 +209,12 @@ the type; the manifest still records it under the case's type label, so the repo
   That is the framing chat started inside the case's project with a "client and project" context
   attachment, any document sent inline (base64) as a chat attachment, the chat's own karapp `profile` /
   `clientId` echoed back, and the org's default deck template filled into every section.
+- **Output document** — each case generates a presentation (PPTX) unless `OUTPUT_FORMATS` names its type
+  with `"word"`, e.g. `OUTPUT_FORMATS='{"ai_strategy": "word"}'` (the control panel sets it from the per-type
+  Output picker). Then the UI runner picks a Word template under "Word documents" in the framing's Output
+  template picker, and the API runner sends that template as `word_template_id` and on every section, as the
+  UI does (`CignoApi.word_template_id`: the org's uploaded default, else the system "Cigno default"). Brief-first
+  only: a Word case is skipped on the typed flow. The manifest records each case's `output_format`.
 - Generation time in the report is now read from the karapp execution by run id, since every brief-first
   run goes through the one custom-project workflow rather than a per-type one.
 

@@ -1,81 +1,76 @@
 {
   "client": "UBS",
-  "verified_at": "2026-11-03",
+  "verified_at": "2026-12-06",
   "facts": [
     {
-      "fact": "Net profit attributable to shareholders: USD 2.7bn (USD 2,690m) for 3Q26, up from USD 2,481m in 3Q25.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
-      "as_of": "3Q26 (quarter ended 30 September 2026)"
+      "fact": "UBS Group AG is a public company incorporated under Swiss law, headquartered at Bahnhofstrasse 45, 8098 Zurich, Switzerland.",
+      "source": "https://www.ubs.com/global/en/legal/info-on-ubs.html",
+      "as_of": "2026-12"
     },
     {
-      "fact": "Net profit attributable to shareholders: USD 8.53bn for the nine months to 30 September 2026.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
-      "as_of": "9M26 (to 30 September 2026)"
+      "fact": "UBS shares are listed on the SIX Swiss Exchange and the New York Stock Exchange.",
+      "source": "https://www.ubs.com/global/en/legal/info-on-ubs.html",
+      "as_of": "2026-12"
     },
     {
-      "fact": "Group total revenues: USD 13.35bn for 3Q26.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "fact": "Colm Kelleher is Chairman of the UBS Group AG Board of Directors, in office since 2022.",
+      "source": "https://www.ubs.com/global/en/our-firm/governance/ubs-group-ag/board-of-directors.html",
+      "as_of": "2026-12"
+    },
+    {
+      "fact": "Sergio P. Ermotti is Group Chief Executive Officer of UBS.",
+      "source": "https://www.ubs.com/global/en/legal/info-on-ubs.html",
+      "as_of": "2026-12"
+    },
+    {
+      "fact": "Net profit: USD 2.7bn for 3Q26 (diluted EPS USD 0.85).",
+      "source": "https://finviz.com/news/409709/ubs-reports-3q26-net-profit-of-usd-27bn-and-148-rocet1-continued-strong-client-momentum-and-disciplined-execution-across-businesses-ad-hoc-announcement-pursuant-to-article-53-of-the-six-exchange-regulation-listing-rules",
+      "as_of": "3Q26 (quarter ended 30 Sep 2026)"
+    },
+    {
+      "fact": "Profit before tax: USD 3.6bn for 3Q26 (underlying USD 4.1bn).",
+      "source": "https://finviz.com/news/409709/ubs-reports-3q26-net-profit-of-usd-27bn-and-148-rocet1-continued-strong-client-momentum-and-disciplined-execution-across-businesses-ad-hoc-announcement-pursuant-to-article-53-of-the-six-exchange-regulation-listing-rules",
       "as_of": "3Q26"
     },
     {
-      "fact": "Group profit before tax: USD 3.587bn for 3Q26.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "fact": "Return on CET1 capital: 14.8% for 3Q26 (underlying 16.7%); cost/income ratio 72.3% (underlying 68.7%).",
+      "source": "https://finviz.com/news/409709/ubs-reports-3q26-net-profit-of-usd-27bn-and-148-rocet1-continued-strong-client-momentum-and-disciplined-execution-across-businesses-ad-hoc-announcement-pursuant-to-article-53-of-the-six-exchange-regulation-listing-rules",
       "as_of": "3Q26"
     },
     {
-      "fact": "Invested assets: USD 7.328 trillion.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
-      "as_of": "30 September 2026"
+      "fact": "CET1 capital ratio: 14.7% and CET1 leverage ratio: 4.6% at end of 3Q26.",
+      "source": "https://finviz.com/news/409709/ubs-reports-3q26-net-profit-of-usd-27bn-and-148-rocet1-continued-strong-client-momentum-and-disciplined-execution-across-businesses-ad-hoc-announcement-pursuant-to-article-53-of-the-six-exchange-regulation-listing-rules",
+      "as_of": "30 Sep 2026"
     },
     {
-      "fact": "Total assets: USD 1.655 trillion.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
-      "as_of": "30 September 2026"
+      "fact": "Group invested assets: USD 7.3 trillion at end of 3Q26.",
+      "source": "https://finviz.com/news/409709/ubs-reports-3q26-net-profit-of-usd-27bn-and-148-rocet1-continued-strong-client-momentum-and-disciplined-execution-across-businesses-ad-hoc-announcement-pursuant-to-article-53-of-the-six-exchange-regulation-listing-rules",
+      "as_of": "30 Sep 2026"
     },
     {
-      "fact": "CET1 capital ratio: 14.7%.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
-      "as_of": "30 September 2026"
-    },
-    {
-      "fact": "Headcount: 97,593 full-time equivalent employees.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
-      "as_of": "30 September 2026"
-    },
-    {
-      "fact": "UBS reports four business divisions: Global Wealth Management, Personal & Corporate Banking, Asset Management and Investment Bank, plus Non-core and Legacy.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "fact": "UBS reports its businesses as Global Wealth Management, Personal & Corporate Banking, Asset Management, Investment Bank, and Non-core and Legacy.",
+      "source": "https://finviz.com/news/409709/ubs-reports-3q26-net-profit-of-usd-27bn-and-148-rocet1-continued-strong-client-momentum-and-disciplined-execution-across-businesses-ad-hoc-announcement-pursuant-to-article-53-of-the-six-exchange-regulation-listing-rules",
       "as_of": "3Q26"
     },
     {
       "fact": "Global Wealth Management net new assets: USD 55.1bn in 3Q26.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "source": "https://finviz.com/news/409709/ubs-reports-3q26-net-profit-of-usd-27bn-and-148-rocet1-continued-strong-client-momentum-and-disciplined-execution-across-businesses-ad-hoc-announcement-pursuant-to-article-53-of-the-six-exchange-regulation-listing-rules",
       "as_of": "3Q26"
     },
     {
-      "fact": "Sergio P. Ermotti is Group Chief Executive Officer of UBS Group AG, as named in the 3Q26 results release. UBS's June 2023 Credit Suisse release also names him Group CEO, and he has held the role since 2023.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
-      "as_of": "3Q26 (28 Oct 2026)"
-    },
-    {
-      "fact": "Colm Kelleher is Group Chairman of UBS; UBS's 12 June 2023 Credit Suisse acquisition release names him in that role.",
-      "source": "https://www.ubs.com/global/en/investor-relations/press-releases/overview-news-display-ndp/en-20230612-ubs-credit-suisse-acquisition.html",
-      "as_of": "12 June 2023"
-    },
-    {
-      "fact": "UBS completed its acquisition of Credit Suisse on 12 June 2023. Credit Suisse shareholders received 1 UBS share for every 22.48 Credit Suisse shares held.",
-      "source": "https://www.ubs.com/global/en/investor-relations/press-releases/overview-news-display-ndp/en-20230612-ubs-credit-suisse-acquisition.html",
-      "as_of": "12 June 2023"
-    },
-    {
-      "fact": "UBS AG and Credit Suisse AG completed their merger on 31 May 2024. Credit Suisse AG was deregistered and UBS AG succeeded to all of its rights and obligations.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20240531-pbm.html",
-      "as_of": "31 May 2024"
-    },
-    {
-      "fact": "Credit Suisse integration is on track, with about 90% of legacy applications decommissioned. UBS is also in discussions on the Swiss capital framework for foreign subsidiaries.",
-      "source": "https://www.ubs.com/global/en/media/display-page-ndp/en-20261028-3q26-quarterly-result.html",
+      "fact": "Cumulative gross cost savings from Credit Suisse integration reached USD 13.2bn by end of 3Q26 (expected total USD 13.7bn); integration is expected to be substantially completed by year-end 2026.",
+      "source": "https://www.finews.com/news/english-news/74187-ubs-q3-results-integration-cs-switzerland-gwm-investmentbanking-switzerland",
       "as_of": "3Q26"
+    },
+    {
+      "fact": "UBS repurchased USD 1.8bn of shares in 3Q26 under a USD 3bn buyback program expected to complete by the 4Q26 results.",
+      "source": "https://finviz.com/news/409709/ubs-reports-3q26-net-profit-of-usd-27bn-and-148-rocet1-continued-strong-client-momentum-and-disciplined-execution-across-businesses-ad-hoc-announcement-pursuant-to-article-53-of-the-six-exchange-regulation-listing-rules",
+      "as_of": "3Q26"
+    },
+    {
+      "fact": "UBS completed the acquisition of Credit Suisse on 12 June 2023, merging Credit Suisse Group AG into UBS Group AG at 1 UBS share per 22.48 Credit Suisse shares.",
+      "source": "https://www.ubs.com/global/en/investor-relations/press-releases/overview-news-display-ndp/en-20230612-ubs-credit-suisse-acquisition.html",
+      "as_of": "2023-06-12"
     }
   ]
 }

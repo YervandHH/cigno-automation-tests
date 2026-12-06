@@ -32,7 +32,10 @@ def test_generate_deliverable_via_api(
         "question": prompt or "(default template prompt)",
         "document_path": str(document_path) if document_path else None,
         "runner": "api",
+        "output_format": config.output_format(type_slug),
     }
+    if entry["output_format"] != "pptx" and config.DELIVERABLE_FLOW != "brief":
+        pytest.skip(f"output format {entry['output_format']!r} is a brief-first option; this run uses the typed flow")
 
     try:
         project_id, project_name, client_id = api_project(client_label)
@@ -42,7 +45,7 @@ def test_generate_deliverable_via_api(
             entry["question"] = compose_brief(type_slug, prompt, extra_fields, client_label)
             project = {"id": project_id, "name": project_name, "client_id": client_id, "client_name": client_label}
             started = CustomWorkflowApi(cigno_api).create_and_generate_from_brief(
-                entry["question"], project, document_path
+                entry["question"], project, document_path, output_format=entry["output_format"]
             )
         else:
             started = cigno_api.create_and_generate_deliverable(
@@ -73,3 +76,7 @@ def test_generate_deliverable_via_api(
         assert stored["project"] == project_id, f"deliverable filed under {stored['project']!r}, not its project"
         assert stored["project_type"] == "custom_project"
         assert len(stored["custom_project_agents"]) == len(started["plan"]["tracks"]) > 0
+        if entry["output_format"] == "word":
+            word_template_id = stored["deliverable_form_values"].get("word_template_id")
+            assert word_template_id, "Word output requested but the deliverable has no word_template_id"
+            assert all(a["templateId"] == word_template_id for a in stored["custom_project_agents"])

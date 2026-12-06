@@ -72,6 +72,10 @@ _READABLE_TEXT_JS = """
 #    (table cell marks) belong to it.
 #  - Templates with slide chrome (e.g. "HPO / ..."): a pptx slide whose logo and page footer come from a second,
 #    nested [data-output-unit] of .el elements.
+# Word output (a Word template picked, dev 2026-12) is a fourth: a ".fl-sheet" document whose pages are
+# section[data-output-unit] of plain flow blocks — h2 (the page title), p.fl-eyebrow, p, h3, aside.fl-callout,
+# div.fl-kpis, figure.fl-table, figure.fl-figure-chart (an inline <svg>), ol/ul.fl-list, div.fl-sources — some inside
+# div.fl-columns columns; the first section opens with a "section.fl-cover" title page. Each block counts as one element.
 # Helpers shared by the layout scripts below: slidesOf() returns the outermost units (the nested chrome unit is part
 # of its slide), topElementsOf() the top-level blocks/elements of a slide, leafElementsOf() the same with grid and
 # compound containers replaced by their cells, kindOf() text|table|chart|image|other.
@@ -83,8 +87,14 @@ _LAYOUT_HELPERS_JS = """
     };
     const slidesOf = (root) => Array.from(root.querySelectorAll('[data-output-unit]'))
         .filter((unit) => !unit.parentElement.closest('[data-output-unit]'));
-    const topElementsOf = (slide) => Array.from(slide.querySelectorAll(ELEMENT))
-        .filter((el) => !el.parentElement.closest(ELEMENT));
+    const isDocPage = (slide) => !!slide.closest('.fl-sheet') && !slide.querySelector(ELEMENT);
+    const DOC_WRAPPER = '.fl-columns, .fl-columns > div, .fl-cover-main';
+    const docBlocksOf = (parent) => Array.from(parent.children)
+        .filter((el) => !['STYLE', 'SCRIPT'].includes(el.tagName))
+        .flatMap((el) => (el.matches(DOC_WRAPPER) ? docBlocksOf(el) : [el]));
+    const topElementsOf = (slide) => isDocPage(slide)
+        ? docBlocksOf(slide)
+        : Array.from(slide.querySelectorAll(ELEMENT)).filter((el) => !el.parentElement.closest(ELEMENT));
     const cellsOf = (el) => el.hasAttribute('data-pptx-type')
         ? Array.from(el.querySelectorAll('[data-pptx-type]'))
             .filter((cell) => cell.parentElement.closest('[data-pptx-type]') === el)
@@ -92,6 +102,10 @@ _LAYOUT_HELPERS_JS = """
     const leafElementsOf = (slide) => {
         const out = [];
         const visit = (el) => {
+            // a Word list is one item per element (each may open with its own bold label), nested items included; a
+            // KPI row one per tile
+            if (el.matches('.fl-sheet ul, .fl-sheet ol')) return el.querySelectorAll('li').forEach((li) => out.push(li));
+            if (el.matches('.fl-sheet .fl-kpis')) return Array.from(el.children).forEach((tile) => out.push(tile));
             const cells = cellsOf(el);
             if (cells.length) cells.forEach(visit);
             else out.push(el);
@@ -108,6 +122,12 @@ _LAYOUT_HELPERS_JS = """
             return text ? 'text' : 'other';
         }
         const tag = el.tagName.toLowerCase();
+        if (tag === 'figure') {
+            if (el.querySelector('table')) return 'table';
+            if (el.querySelector('svg text')) return 'chart';
+            return el.querySelector('img, svg, canvas') ? 'image' : text ? 'text' : 'other';
+        }
+        if (/^(h[1-6]|p|aside|ul|ol|li|blockquote)$/.test(tag)) return 'text';
         if (tag === 'div') return !text && el.querySelector('img, svg, canvas') ? 'image' : 'text';
         if (tag === 'table') return 'table';
         if (tag === 'svg' && !el.hasAttribute('data-shape') && el.querySelector('text')) return 'chart';
@@ -230,6 +250,7 @@ return slidesOf(root).map((slide) => {{
             const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
             for (let node = walker.nextNode(); node; node = walker.nextNode()) {{
                 if (!node.textContent.trim()) continue;
+                if (el.tagName === 'LI' && node.parentElement.closest('li') !== el) continue;  // a nested item's own
                 // a line's rect is the font's full content area, taller than the glyphs for display fonts
                 // (a big "Over 98%" figure's rect reached into the caption under it with no visible contact),
                 // so keep just the em box around each line's middle
@@ -288,13 +309,18 @@ const maxFont = (el) => {{
 return slidesOf(root).map((slide) => {{
     const leaves = leafElementsOf(slide);
     const textOf = (el) => (el.innerText || el.textContent || '').trim().replace(/\\s+/g, ' ');
-    const header = leaves.find((el) => el.getAttribute('data-pptx-type') === 'section-header');
-    const sources = leaves.filter((el) => el.getAttribute('data-pptx-type') === 'sources')
+    const doc = isDocPage(slide);
+    // a Word page's title is its h2 (the cover's, its h1); its sources box is div.fl-sources
+    const header = doc
+        ? leaves.find((el) => /^H[12]$/.test(el.tagName))
+        : leaves.find((el) => el.getAttribute('data-pptx-type') === 'section-header');
+    const sources = leaves
+        .filter((el) => (doc ? el.matches('.fl-sources') : el.getAttribute('data-pptx-type') === 'sources'))
         .map((el) => ({{ text: textOf(el), font: maxFont(el) }}));
     const pageTexts = leaves
         .filter((el) => el.getAttribute('data-pptx-type') === 'pagination' || textOf(el).length <= 80)
         .map(textOf).filter(Boolean);
-    const chartTexts = Array.from(slide.querySelectorAll('svg.el:not([data-shape]) text'))
+    const chartTexts = Array.from(slide.querySelectorAll('svg.el:not([data-shape]) text, figure.fl-figure-chart svg text'))
         .map((t) => t.textContent.trim()).filter(Boolean);
     const textBoxes = leaves.filter((el) => kindOf(el, textOf(el)) === 'text');
     const boldRuns = (el) => {{
@@ -302,6 +328,7 @@ return slidesOf(root).map((slide) => {{
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {{
             if (!node.textContent.trim()) continue;
+            if (el.tagName === 'LI' && node.parentElement.closest('li') !== el) continue;  // a nested item's own
             const bold = (parseInt(getComputedStyle(node.parentElement).fontWeight, 10) || 400) >= 600;
             if (bold && !inBold && regular) runs += 1;  // a bold lead-in ("Takeaway:", a card's name) is a label
             if (!bold) regular = true;
@@ -313,20 +340,26 @@ return slidesOf(root).map((slide) => {{
         header: header ? {{ text: textOf(header), font: maxFont(header) }} : null,
         sources, pageTexts, chartTexts,
         texts: textBoxes.map(textOf).filter(Boolean),
-        boldRuns: textBoxes.filter((el) => el !== header && el.getAttribute('data-pptx-type') !== 'sources')
+        boldRuns: textBoxes
+            .filter((el) => el !== header && el.getAttribute('data-pptx-type') !== 'sources' && !el.matches('.fl-sources'))
             .map((el) => ({{ text: textOf(el).slice(0, 40), runs: boldRuns(el) }})).filter((b) => b.runs > 0),
         hasChart: leaves.some((el) => kindOf(el, textOf(el)) === 'chart'),
+        // a Word document page; its title page isn't a page of the section's own content
+        doc,
+        cover: doc && slide.matches('.fl-cover'),
     }};
 }});
 }}
 """
 
 # A chart <svg> with labels but no drawn mark that has both width and height (axes and gridlines are flat
-# lines; bars, dots, areas and data lines aren't) — axes and labels with nothing plotted. Only the .el markup draws
-# charts as <svg>; pptx chart blocks are rendered images, which this can't look inside.
+# lines; bars, dots, areas and data lines aren't) — axes and labels with nothing plotted. The .el markup and Word
+# output (figure.fl-figure-chart) draw charts as <svg>; pptx chart blocks are rendered images, which this can't look
+# inside.
 _EMPTY_CHARTS_JS = """
-(root) => Array.from(root.querySelectorAll('[data-output-unit] svg.el:not([data-shape])'))
-    .filter((svg) => !svg.parentElement.closest('.el') && svg.querySelector('text'))
+(root) => Array.from(root.querySelectorAll(
+        '[data-output-unit] svg.el:not([data-shape]), [data-output-unit] figure.fl-figure-chart svg'))
+    .filter((svg) => !svg.parentElement.closest('.el, svg') && svg.querySelector('text'))
     .filter((svg) => !Array.from(svg.querySelectorAll('rect, circle, ellipse, path, polygon, polyline, line'))
         .some((mark) => {
             const style = getComputedStyle(mark);
