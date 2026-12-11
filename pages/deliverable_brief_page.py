@@ -22,8 +22,9 @@ class DeliverableBriefPage(BasePage):
 
     * brief-first (dev since 2026-11 — no type picker): write the brief, optionally attach documents, "Suggest
       structure" (since 2026-11-19 on dev: "Add deliverable" opens a chat session instead of the build card, and the
-      brief goes in its composer with "Suggest storyline"); Cigno frames it in the work-session chat, asking question rounds (scope, then main idea +
-      storyline), then "Generate document". The catalog flow (CustomWorkflowPage) shares everything after the brief.
+      brief goes in its composer with "Suggest storyline"); Cigno frames it in the work-session chat, asking question
+      rounds (scope, then main idea + storyline), then "Generate document". The catalog flow (CustomWorkflowPage)
+      shares everything after the brief.
     * typed (stage / prod): Standard project -> pick a type -> brief -> fast-track wizard -> Generate deliverable.
     """
 
@@ -85,11 +86,11 @@ class DeliverableBriefPage(BasePage):
         self.suggest_storyline_button = page.get_by_test_id("composer-assist-suggest-storyline")
         # "Suggest structure" on the build card; "Suggest storyline" in the chat session
         self.proceed_button = page.get_by_test_id("build-mode-proceed").or_(self.suggest_storyline_button)
-        # one button per question step: "Next" on every question but the last, "Send answers" on the last
         # Answered steps stay in the chat history, and the live question can be on the page twice (chat + parameters
         # panel), so only enabled controls identify the live question.
         self.question_groups = page.locator(self.QUESTION_GROUP)
         self.live_options = self.question_groups.locator(self.LIVE_OPTION)
+        # one button per question step: "Next" on every question but the last, "Send answers" on the last
         self.advance_button = page.locator("button:not([disabled])").filter(
             has_text=re.compile(r"^(Next|Send answers)$")
         )
@@ -105,6 +106,7 @@ class DeliverableBriefPage(BasePage):
         """True for the typed flow (Standard project + type catalog), False for brief-first."""
         if self.build_a_deliverable_button.is_visible():
             self.build_a_deliverable_button.click()
+        # whichever flow this env has: brief-first shows Suggest structure / storyline, typed the Standard project card
         expect(self.proceed_button.or_(self.standard_project_button).first).to_be_visible(
             timeout=self.BUILD_CARD_TIMEOUT_MS
         )

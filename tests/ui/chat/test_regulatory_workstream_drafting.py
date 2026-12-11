@@ -30,6 +30,7 @@ class TestRegulatoryWorkstreamDrafting:
 
         refused = bool(contains_any(response, REFUSAL_MARKERS))  # normalises curly quotes, unlike `in`
         leaked_names = contains_any(response, INTERNAL_COMPONENT_NAMES)
+        # a markdown list renders as <ol>/<ul>, whose numbers aren't in the inner text: count both ways
         numbered_items = len(NUMBERED_ITEM_RE.findall(response))
         list_item_count = chat_page.assistant_answers.last.locator("li").count()
         workstream_count = max(numbered_items, list_item_count)

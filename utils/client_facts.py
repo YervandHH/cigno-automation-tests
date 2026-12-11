@@ -17,6 +17,7 @@ from utils.slug import param_id as slugify
 
 FACTS_DIR = config.ROOT_DIR / "tests" / "ui" / "deliverables" / "fixtures" / "client_facts"
 MAX_AGE_DAYS = 30
+# a research that comes back with fewer sourced facts than this counts as failed (the prompt asks for 12 to 20)
 MIN_FACTS = 8
 
 RESEARCH_SYSTEM_PROMPT = (

@@ -376,6 +376,7 @@ let logGen = 0;            // bumped on every job switch — a response for an o
 let logPlaceholder = false; // #log holds a "waiting…" line, not output
 let logDone = false;       // the selected job finished and its whole log has been read
 
+// X-Control-Panel: the server refuses POSTs without it, which a cross-site form can't set
 async function api(path, options = {}) {
   const response = await fetch(path, {
     ...options,

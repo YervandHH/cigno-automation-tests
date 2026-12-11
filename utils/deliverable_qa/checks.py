@@ -150,9 +150,8 @@ def _check_one_section(
         )
         deck.slides.append((tag, slides))
 
-    # One shared screenshot covers the DOM-detected layout issues (if any), the visual review
-    # job, and the content/layout-match job — all three want the same "section on its Layout
-    # tab" view, so capture it once up front instead of once per consumer.
+    # The DOM-detected issues and every deferred review want the same "section on its Layout tab" view, so it is
+    # captured once for all of them.
     want_layout_screenshot = (
         layout_issues
         or geometry_issues
@@ -383,11 +382,8 @@ def check_sections(page, jobs: list[ReviewJob], case_info: dict | None = None) -
             )
         )
 
-    # At this point content_layout_match/visual-review verdicts are still pending (they run later,
-    # across a thread pool — see ReviewJob) so "all clear" here is only provisional: a deferred
-    # job may yet add an issue to checks["layout"]/checks["content_layout_match"]. Callers must
-    # re-check after run_review_jobs() completes and discard this screenshot if so — see
-    # _discard_stale_all_pass_screenshots().
+    # The deferred review jobs haven't run yet, so "all clear" is only provisional: once run_review_jobs() is done,
+    # discard_stale_all_pass_screenshots() drops this screenshot for any case a review flagged.
     if not any(checks[key] for key in PER_SECTION_CHECK_KEYS):
         path = new_evidence_path()
         settle_before_screenshot(page)

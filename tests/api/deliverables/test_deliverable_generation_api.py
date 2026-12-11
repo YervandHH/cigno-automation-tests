@@ -57,6 +57,8 @@ def test_generate_deliverable_via_api(
                 project_name=project_name,
             )
     except Exception as e:
+        # recorded before re-raising: the daily report then lists the case as "Failed to start" (replacing its row
+        # from an earlier run) instead of leaving it out
         manifest.failed(entry, e)
         raise
     manifest.started_via_api(entry, started)

@@ -31,6 +31,8 @@ def test_create_custom_workflow_deliverable_via_api(cigno_api, manifest):
     try:
         started = CustomWorkflowApi(cigno_api).create_and_generate(CUSTOM_WORKFLOW_AGENTS, CUSTOM_WORKFLOW_PROMPT)
     except Exception as e:
+        # recorded before re-raising: the daily report then lists the case as "Failed to start" (replacing its row
+        # from an earlier run) instead of leaving it out
         manifest.failed(entry, e)
         raise
     manifest.started_via_api(entry, started)

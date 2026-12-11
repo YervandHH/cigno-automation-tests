@@ -114,7 +114,9 @@ _SLIDE_FIGURE_RE = re.compile(
     r"(?:[$€£¥]|\b(?:USD|EUR|CHF|GBP)\s?)(\d+(?:[.,']\d+)*)|(\d+(?:[.,']\d+)*)\s?(?:%|bn\b|billion\b|m\b|million\b|k\b)",
     re.IGNORECASE,
 )
+# Overarching 10: bold phrases a slide may have outside the title.
 BOLD_PER_SLIDE = 3
+# Overarching 7: pages a Word document's Executive Summary may take, its cover not counted.
 WORD_EXEC_SUMMARY_PAGES = 2
 
 

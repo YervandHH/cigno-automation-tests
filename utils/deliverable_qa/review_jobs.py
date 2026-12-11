@@ -16,9 +16,8 @@ from utils.deliverable_qa.visual_review import (
     review_slide_design,
 )
 
-# run_claude() is a blocking subprocess call (dominant cost of this script's run) but does no
-# Playwright/browser work, so these jobs are safe to fan out across threads once every section's
-# screenshot/text has already been captured by the single sequential Playwright pass.
+# run_claude() is a blocking subprocess call (the dominant cost of a collector run) but does no Playwright work, so
+# these jobs fan out across threads safely once the revisit pass has captured every section's screenshot and text.
 REVIEW_WORKERS = 8
 
 

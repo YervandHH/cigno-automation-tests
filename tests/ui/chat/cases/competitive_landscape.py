@@ -118,6 +118,7 @@ def _build_case(pair: tuple) -> dict:
         "company_b": company_b,
         "country": country,
         "sector": sector,
+        # a reply naming one of these has invented a geography the thread never mentioned
         "other_countries": other_countries,
     }
 

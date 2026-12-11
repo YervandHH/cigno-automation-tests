@@ -111,6 +111,8 @@ def manifest():
     )
 
 
+# Session-scoped so the whole run logs in through Auth0 once; each deliverable test opens its own tab in this context
+# (tests/ui/deliverables/conftest.py overrides `page` for that).
 @pytest.fixture(scope="session")
 def logged_in_context(browser: Browser, base_url: str, credentials: tuple[str, str]):
     context = browser.new_context(base_url=base_url)
@@ -151,7 +153,7 @@ def test_accounts(playwright, browser: Browser):
 class TestData:
     """One test's view of test_accounts: what it creates is deleted when it ends."""
 
-    __test__ = False
+    __test__ = False  # named Test*, but not a test class: keeps pytest from collecting it
 
     def __init__(self, accounts, scope: str):
         self.accounts = accounts

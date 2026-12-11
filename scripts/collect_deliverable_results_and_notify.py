@@ -1,3 +1,10 @@
+"""Revisit the deliverables a generation run started, check them and build the Daily QA Report (test-overview-*.html).
+
+The pipeline lives in utils/deliverable_qa/ (see its __init__). Flags: --manifest=<path> (an archived manifest,
+read in place), --only-checks=key,key, --strict-content-layout, --skip-jira, --dry-run, --ad-hoc, --appendix-only
+(see RunOptions in utils/deliverable_qa/common.py). A real run stages history; scripts/commit_qa_history.py commits it.
+"""
+
 import json
 import shutil
 import sys
@@ -75,9 +82,8 @@ def _case_info(case: dict) -> dict:
 
 
 def _revisit_worker(worker_cases: list[dict]) -> list[ReviewJob]:
-    """Owns one fully independent Playwright session (own sync_playwright()/browser/context/page)
-    and sequentially revisits its assigned subset of cases, mirroring the per-case behavior of the
-    old single-threaded loop exactly. Returns this worker's review jobs for the caller to merge."""
+    """Owns one fully independent Playwright session (own sync_playwright()/browser/context/page) and revisits its
+    subset of cases one by one. Returns this worker's review jobs for the caller to merge."""
     jobs: list[ReviewJob] = []
 
     try:
@@ -167,8 +173,7 @@ def main() -> int:
     to_visit = [c for c in cases if c["status"] == "started"]
 
     if to_visit:
-        # Collected across every deliverable visited in this run (not reset per-case) so the
-        # thread pool below has the full set of run_claude() calls to fan out over at once.
+        # Collected across every deliverable (not per case) so run_review_jobs() fans all the claude calls out at once.
         review_jobs: list[ReviewJob] = []
 
         worker_count = min(REVISIT_WORKERS, len(to_visit))

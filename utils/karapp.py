@@ -1,3 +1,6 @@
+"""Read-only calls to karapp, the workflow engine that runs deliverable generation: a run's timing and cost for the
+report, and its execution status (utils/deliverable_status.py)."""
+
 from datetime import datetime
 
 import requests

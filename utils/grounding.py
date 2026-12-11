@@ -1,3 +1,10 @@
+"""Document grounding: does a deliverable generated from an uploaded document actually draw on it?
+
+When the document has a predetermined checklist (facts/<stem>.facts.json beside it), claude judges exactly those
+facts, so every run is graded against the same list; otherwise it picks the document's facts itself from the PDF
+text. Either way the check passes when at least one fact is reflected.
+"""
+
 import json
 import re
 from dataclasses import dataclass, field

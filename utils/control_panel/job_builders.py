@@ -203,7 +203,7 @@ def _collect_step(options: dict, env: str, *, manifest: str | None = None) -> St
     label = "Collect deliverable results & build report"
     if urls:
         path, count = _url_manifest(urls)
-        # --ad-hoc: its own report file, no history diff or staging (see AD_HOC in the collector)
+        # --ad-hoc: its own report file, no history diff or staging (see RunOptions.ad_hoc in utils/deliverable_qa/common.py)
         argv += [f"--manifest={path}", "--ad-hoc"]
         label = f"Collect {count} deliverable URL(s) & build one-off report"
     elif manifest == PENDING_MANIFEST:

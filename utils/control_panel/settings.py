@@ -51,7 +51,8 @@ OUTPUT_FORMATS = ("pptx", "word")  # mirrors utils/config.py OUTPUT_FORMATS
 CUSTOM_WORKFLOW_CASES = [("adhoc", "Ad-hoc agents (Market Entry + Regulatory Impact)")] + [
     (case.slug, f"Saved: {case.name}") for case in SAVED_WORKFLOW_CASES
 ]
-# Keys the collector's --only-checks accepts (see CHECK_ORDER / _check_enabled in the collector).
+# Keys the collector's --only-checks accepts, in report order: a copy of CHECK_ORDER in utils/deliverable_qa/common.py
+# (importing it would import utils.config, which loads one env's file at import time).
 COLLECTOR_CHECKS = [
     ("content", "Content Tab"),
     ("layout", "Layout Tab"),
@@ -70,12 +71,12 @@ COLLECTOR_CHECKS = [
     ("subtitle", "Subtitle"),
     ("header", "Header"),
 ]
-# Unchecked unless picked — the collector leaves these out when it isn't given --only-checks (its OPT_IN_CHECKS).
+# Unchecked unless picked — the collector leaves these out when it isn't given --only-checks (common.OPT_IN_CHECKS).
 OPT_IN_CHECKS = {"layout_geometry", "slide_design"}
 
 # ------------------------------------------------------------------------------------- file names
 PENDING_MANIFEST = "pending"
-# what load_manifest() in the collector names its archive copies: %Y-%m-%dT%H-%M-%S.json
+# what the collector's load_manifest() names its archive copies: %Y-%m-%dT%H-%M-%S.json
 ARCHIVED_MANIFEST_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.json$")
 # what the app links a deliverable as: <origin>/deliverable/<24-hex id>
 DELIVERABLE_URL = re.compile(r"^https://[\w.-]+(?::\d+)?/deliverable/([0-9a-f]{24})/?$")

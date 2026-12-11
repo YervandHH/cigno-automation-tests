@@ -394,6 +394,7 @@ class DeliverableSection:
 
     def __init__(self, locator: Locator):
         self.locator = locator
+        # the section header's spans; the second one is the type tag
         self._header_spans = locator.locator("div.flex.items-start.gap-2 > span")
         # the rendered section body; normally one, but code below iterates over all where that matters
         self._layout_body = locator.locator('[data-layout-content="true"]')
@@ -511,6 +512,7 @@ class DeliverableSection:
         refs = self.locator.locator('button[aria-label^="Show reference"]')
         if refs.count() == 0:
             return None
+        # dispatched rather than clicked: the buttons live in the Content tab, usually hidden behind the Layout tab
         refs.first.dispatch_event("click")
         card_heading = self.locator.page.locator("button span", has_text=re.compile(r"^\s*Data sources\s*$"))
         try:
@@ -525,9 +527,8 @@ class DeliverableSection:
         sources" card scoped to this section; titles are read from each row's title attribute, since the visible text
         is ellipsis-truncated. N is not always the row index (document page citations share one row, confirmed
         2026-10-31), so this returns the whole card rather than mapping each reference. A section with no citation
-        buttons cites no sources of its own and returns []. source_rows() is the same list as shown, one entry per row,
-        blank where a row has no readable name — duplicates and blanks are what the Sources check looks for."""
-        # dispatched rather than clicked: the buttons live in the Content tab, usually hidden behind the Layout tab
+        buttons cites no sources of its own and returns []. One entry per row as shown, blank where a row has no
+        readable name — duplicates and blanks are what the Sources check looks for (source_titles() drops both)."""
         card = self._open_sources_card()
         if card is None:
             return []
@@ -580,14 +581,15 @@ class DeliverableSection:
 
     def slide_facts(self) -> list[dict]:
         """Per slide: header {text, font} or None, sources [{text, font}], pageTexts, chartTexts, texts,
-        boldRuns [{text, runs}], hasChart — see _SLIDE_FACTS_JS."""
+        boldRuns [{text, runs}], hasChart, doc, cover — see _SLIDE_FACTS_JS."""
         if self._layout_body.count() == 0:
             return []
         self.show_layout_tab()
         return self._layout_body.first.evaluate(_SLIDE_FACTS_JS)
 
     def _layout_elements(self) -> list[dict]:
-        """[{id, kind: text|table|chart|image|other, text}] for every top-level element of every slide."""
+        """[{id, kind: text|table|chart|image|other, text}] for every leaf element of every slide (grid and compound
+        blocks replaced by their cells)."""
         return self._layout_body.first.evaluate(_LAYOUT_ELEMENTS_JS)
 
     def layout_text(self) -> str:

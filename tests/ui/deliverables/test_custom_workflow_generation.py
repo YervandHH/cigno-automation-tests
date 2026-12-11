@@ -27,6 +27,8 @@ def test_create_custom_workflow_deliverable(logged_in_session_page, start_genera
         flow.answer_questions()
         start_generation(flow.generate_document)
     except Exception as e:
+        # recorded before re-raising: the daily report then lists the case as "Failed to start" (replacing its row
+        # from an earlier run) instead of leaving it out
         manifest.failed(entry, e)
         raise
     manifest.started(entry, logged_in_session_page.url)
