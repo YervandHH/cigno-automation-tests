@@ -29,6 +29,7 @@ testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
     "smoke: fast critical-path checks",
+    "unit: offline checks of the suite's own logic (no browser, no network)",
     "regression: broader coverage, not run on every commit",
     "setup: checks of the test-account setup itself (creates and deletes real workspaces/users)",
 ]

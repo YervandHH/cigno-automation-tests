@@ -17,7 +17,8 @@ export ENV_SECRET_KEY=<key>               # put it in ~/.zshenv (chmod 600) so e
 `utils/config.py` picks the environment from `ENV` (**default `dev`**; `stage`, `prod`). It loads
 `.env.shared` (Karapp, Slack, Jira, admin-dashboard values) first, then `.env.<ENV>` on top. Where a
 plaintext file is missing it decrypts the committed `.env.<name>.enc` in memory with `ENV_SECRET_KEY`;
-without the key it warns and values stay empty. Plaintext `.env.*` files are gitignored.
+without the key it warns and values stay empty. Plaintext `.env.*` files are gitignored. The files are read on
+first use of a setting, not on import, so `utils.config` (and the control panel) can be imported without one.
 
 ```bash
 uv run python -m utils.env_crypto generate-key
@@ -42,6 +43,8 @@ the interactive version.
 ## Running tests
 
 ```bash
+uv run pytest                                                   # unit + smoke only (see below)
+uv run pytest tests/unit                                        # offline unit tests, seconds
 uv run pytest tests/ui/test_login.py tests/api/test_health.py   # smoke; or: uv run pytest -m smoke
 ENV=stage uv run pytest tests/ui/chat                           # chat regression
 uv run pytest tests/ui/chat --headed                            # visible browser (headless by default)
@@ -50,14 +53,15 @@ uv run pytest tests/setup -m setup                              # test-account s
 
 | Path | Marker | What it does |
 | --- | --- | --- |
+| `tests/unit/` | unit | offline: slide rules, report history/diff, case seeding, config, control-panel jobs |
 | `tests/ui/test_login.py`, `tests/api/test_health.py` | smoke | login page, bad/good login, base URL reachable |
 | `tests/ui/chat/` | regression | 8 chat-assistant scenarios; data in `cases/*.py` |
 | `tests/ui/deliverables/` | regression | **starts real, billable generations** via the UI; writes the manifest |
 | `tests/api/deliverables/` | regression | same cases over HTTP, no browser; writes the manifest |
 | `tests/setup/` | setup | **creates and deletes real workspaces/users** through the admin dashboard |
 
-A bare `uv run pytest` runs all of the above, including generations and account creation — always
-pass a path or `-m`. Tests needing a login skip when the env has no credentials. Failures attach a
+A bare `uv run pytest` (no path, no `-m`) deselects the live directories — deliverables, chat and setup — and
+says so; name a path or a marker to run them (`LIVE_ONLY_DIRS` in `conftest.py`). Tests needing a login skip when the env has no credentials. Failures attach a
 screenshot, page source and console/network errors (credentials redacted).
 
 **Chat case ids are randomly seeded.** Each `cases/*.py` module picks its cases from its own seed var
@@ -157,7 +161,7 @@ run a job as another user via the `*_OVERRIDE` vars (password kept in memory onl
 
 ## Maintenance scripts
 
-All take `ENV=<env> PYTHONPATH=. uv run python scripts/<name>.py`; all but the last two support `--help`.
+All take `ENV=<env> PYTHONPATH=. uv run python scripts/<name>.py` and support `--help`.
 
 | Script | Purpose |
 | --- | --- |
@@ -166,7 +170,6 @@ All take `ENV=<env> PYTHONPATH=. uv run python scripts/<name>.py`; all but the l
 | `check_deliverable_status.py` | read-only: has each manifest deliverable finished (karapp execution status)? `--manifest <path>`, `--json`; exit 0 when all finished |
 | `refresh_client_facts.py` | re-research stale client facts files; `--all`, or name clients (`UBS Pictet`) |
 | `commit_qa_history.py` | promote the reviewed pending history (no flags) |
-| `collect_deliverable_results_and_notify.py`, `send_slack_report.py` | **no `--help`**: unknown args are ignored, so `--help` runs a real collection (archiving the pending manifest) or a real Slack upload labelled `--help` |
 
 ## Project layout
 
@@ -178,8 +181,9 @@ tests/ui/deliverables/     UI runners; conftest: client_and_project, start_gener
   fixtures/                input PDFs, facts/ (grounding checklists), client_facts/ (verified client facts)
 tests/api/deliverables/    API runners; conftest: api_session, cigno_api, api_project
 tests/setup/               checks of the throwaway-account and sharing setup
+tests/unit/                offline unit tests
 utils/
-  config.py, env_crypto.py                 ENV + settings; .env encryption CLI
+  config.py, env_crypto.py                 ENV, manifest paths, lazily loaded settings; .env encryption CLI
   api_auth.py, cigno_api.py, api_client.py HTTP login; the app's endpoints (adds qa=true); plain requests wrapper
   custom_workflow_api.py                   framing chat -> deliverable -> generate over HTTP
   admin_api.py, test_accounts.py           admin dashboard API; throwaway workspaces/users + .test-data registry

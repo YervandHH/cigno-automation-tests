@@ -13,7 +13,7 @@ EVIDENCE_ASSETS_DIR = config.ROOT_DIR / f".deliverable-doc-assets-{config.ENV}"
 MAX_WAIT_SECONDS = 60
 POLL_SECONDS = 5
 
-# (report label, --only-checks key), in report order. The control panel keeps a copy (settings.COLLECTOR_CHECKS).
+# (report label, --only-checks key), in report order. The control panel offers the same list (settings.COLLECTOR_CHECKS).
 CHECK_ORDER = [
     ("Content Tab", "content"),
     ("Layout Tab", "layout"),

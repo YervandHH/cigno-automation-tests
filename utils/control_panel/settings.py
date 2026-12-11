@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from utils.custom_workflow_cases import SAVED_WORKFLOW_CASES
+from utils.deliverable_qa.common import CHECK_ORDER, OPT_IN_CHECKS  # noqa: F401 (re-exported)
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 PYTHON = sys.executable
@@ -51,28 +52,8 @@ OUTPUT_FORMATS = ("pptx", "word")  # mirrors utils/config.py OUTPUT_FORMATS
 CUSTOM_WORKFLOW_CASES = [("adhoc", "Ad-hoc agents (Market Entry + Regulatory Impact)")] + [
     (case.slug, f"Saved: {case.name}") for case in SAVED_WORKFLOW_CASES
 ]
-# Keys the collector's --only-checks accepts, in report order: a copy of CHECK_ORDER in utils/deliverable_qa/common.py
-# (importing it would import utils.config, which loads one env's file at import time).
-COLLECTOR_CHECKS = [
-    ("content", "Content Tab"),
-    ("layout", "Layout Tab"),
-    ("layout_geometry", "Layout Geometry"),
-    ("slide_rules", "Slide Rules"),
-    ("slide_design", "Slide Design"),
-    ("content_layout_match", "Content/Layout Match"),
-    ("placeholder", "Placeholder Text"),
-    ("sources", "Sources"),
-    ("section_coherence", "Section Coherence"),
-    ("deliverable_coherence", "Cross-Section Coherence"),
-    ("client_facts", "Client Facts"),
-    ("brief_fidelity", "Brief Fidelity"),
-    ("confidence", "Confidence Grade"),
-    ("tag_title", "Tag/Title"),
-    ("subtitle", "Subtitle"),
-    ("header", "Header"),
-]
-# Unchecked unless picked — the collector leaves these out when it isn't given --only-checks (common.OPT_IN_CHECKS).
-OPT_IN_CHECKS = {"layout_geometry", "slide_design"}
+# (key, label) of the collector's checks, in report order, and the ones it leaves out unless picked
+COLLECTOR_CHECKS = [(key, label) for label, key in CHECK_ORDER]
 
 # ------------------------------------------------------------------------------------- file names
 PENDING_MANIFEST = "pending"

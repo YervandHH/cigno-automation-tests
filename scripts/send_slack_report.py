@@ -1,3 +1,4 @@
+import argparse
 import sys
 from pathlib import Path
 
@@ -44,7 +45,13 @@ def upload_to_slack(report_path: Path, upload_name: str, title: str, initial_com
 
 
 if __name__ == "__main__":
-    label = sys.argv[1] if len(sys.argv) > 1 else "chat-regression"
+    parser = argparse.ArgumentParser(
+        description=f"Upload {REPORT_PATH.relative_to(config.ROOT_DIR)} to the Slack channel in TARGET_CHANNEL_ID."
+    )
+    parser.add_argument(
+        "label", nargs="?", default="chat-regression", help="names the upload and its title (default: %(default)s)"
+    )
+    label = parser.parse_args().label
     upload_name = f"{label}-report.html"
     title = f"{label.replace('-', ' ').title()} report"
     initial_comment = f"Nightly {label.replace('-', ' ')} run — Allure report attached."

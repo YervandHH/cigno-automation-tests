@@ -1,10 +1,10 @@
 """Revisit the deliverables a generation run started, check them and build the Daily QA Report (test-overview-*.html).
 
-The pipeline lives in utils/deliverable_qa/ (see its __init__). Flags: --manifest=<path> (an archived manifest,
-read in place), --only-checks=key,key, --strict-content-layout, --skip-jira, --dry-run, --ad-hoc, --appendix-only
-(see RunOptions in utils/deliverable_qa/common.py). A real run stages history; scripts/commit_qa_history.py commits it.
+The pipeline lives in utils/deliverable_qa/ (see its __init__); --help lists the flags (RunOptions in
+utils/deliverable_qa/common.py explains each). A real run stages history; scripts/commit_qa_history.py commits it.
 """
 
+import argparse
 import json
 import shutil
 import sys
@@ -37,8 +37,8 @@ from utils.report_doc import CLAUDE_AVAILABLE, CLAUDE_BIN, consume_chat_results
 
 TYPE_SLUG_BY_LABEL = {dt.label: dt.slug for dt in DELIVERABLE_TYPES.values()}
 
-MANIFEST_PATH = config.ROOT_DIR / f"deliverable-manifest-{config.ENV}.json"
-MANIFEST_ARCHIVE_DIR = config.ROOT_DIR / f".deliverable-manifest-archive-{config.ENV}"
+MANIFEST_PATH = config.MANIFEST_PATH
+MANIFEST_ARCHIVE_DIR = config.manifest_archive_dir()
 
 # Deliverable revisits (Playwright-driven) are fanned out across this many independent browser
 # sessions — each worker thread owns its own sync_playwright()/browser/context/page and never
@@ -122,17 +122,44 @@ def _revisit_worker(worker_cases: list[dict]) -> list[ReviewJob]:
     return jobs
 
 
-def main() -> int:
-    args = sys.argv[1:]
-    options.strict_content_layout = "--strict-content-layout" in args
-    options.skip_jira = "--skip-jira" in args
-    options.ad_hoc = "--ad-hoc" in args
-    options.appendix_only = "--appendix-only" in args
-    dry_run = "--dry-run" in args or options.ad_hoc or options.appendix_only
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Revisit the deliverables a generation run started, check them and build the Daily QA Report. "
+        "Without --manifest the pending manifest is read and archived.",
+    )
+    parser.add_argument(
+        "--manifest", type=lambda p: Path(p).expanduser(), help="an archived manifest to collect again (read in place)"
+    )
+    parser.add_argument(
+        "--only-checks",
+        type=lambda keys: set(keys.split(",")),
+        metavar="KEY,KEY",
+        help=f"run only these checks: {', '.join(k for _, k in CHECK_ORDER)}",
+    )
+    parser.add_argument(
+        "--strict-content-layout",
+        action="store_true",
+        help="Content/Layout Match also flags contradicted facts, invented claims and a changed main point",
+    )
+    parser.add_argument("--skip-jira", action="store_true", help="leave the report's Jira bugs section empty")
+    parser.add_argument("--dry-run", action="store_true", help="build the report but don't stage history")
+    parser.add_argument(
+        "--ad-hoc", action="store_true", help="one-off report on hand-picked deliverables (implies --dry-run)"
+    )
+    parser.add_argument("--appendix-only", action="store_true", help="only the screenshot appendix (implies --dry-run)")
+    return parser.parse_args(argv)
 
-    only_arg = next((a for a in args if a.startswith("--only-checks=")), None)
-    if only_arg:
-        options.only_checks = set(only_arg.split("=", 1)[1].split(","))
+
+def main() -> int:
+    args = parse_args()
+    options.strict_content_layout = args.strict_content_layout
+    options.skip_jira = args.skip_jira
+    options.ad_hoc = args.ad_hoc
+    options.appendix_only = args.appendix_only
+    dry_run = args.dry_run or options.ad_hoc or options.appendix_only
+
+    if args.only_checks:
+        options.only_checks = args.only_checks
         unknown = options.only_checks - {key for _, key in CHECK_ORDER}
         if unknown:
             print(
@@ -141,8 +168,7 @@ def main() -> int:
             )
             return 2
 
-    manifest_arg = next((a for a in args if a.startswith("--manifest=")), None)
-    manifest_path = Path(manifest_arg.split("=", 1)[1]).expanduser() if manifest_arg else None
+    manifest_path = args.manifest
 
     # before load_manifest(): it archives the pending manifest, so failing after it would lose the pending copy
     if not config.TEST_USER_EMAIL or not config.TEST_USER_PASSWORD:

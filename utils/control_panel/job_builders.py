@@ -5,8 +5,9 @@ import json
 import re
 from pathlib import Path
 
+from utils.config import manifest_path
 from utils.control_panel.jobs import Job, OptionError, Step
-from utils.control_panel.manifests import archived_manifest_path, pending_manifest_path
+from utils.control_panel.manifests import archived_manifest_path
 from utils.control_panel.settings import (
     API_CUSTOM_WORKFLOW_TEST,
     API_GENERATION_TEST,
@@ -207,7 +208,7 @@ def _collect_step(options: dict, env: str, *, manifest: str | None = None) -> St
         argv += [f"--manifest={path}", "--ad-hoc"]
         label = f"Collect {count} deliverable URL(s) & build one-off report"
     elif manifest == PENDING_MANIFEST:
-        if options.get("require_manifest") and not pending_manifest_path(env).is_file():
+        if options.get("require_manifest") and not manifest_path(env).is_file():
             raise OptionError(f"no pending manifest for {env} — start some deliverables or pick an archived one")
     else:
         path = archived_manifest_path(env, manifest)

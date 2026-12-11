@@ -5,6 +5,7 @@ import os
 import subprocess
 from pathlib import Path
 
+from utils.config import manifest_archive_dir, manifest_path
 from utils.control_panel.settings import (
     ARCHIVED_MANIFEST_NAME,
     PENDING_MANIFEST,
@@ -16,28 +17,20 @@ from utils.control_panel.settings import (
 )
 
 
-def pending_manifest_path(env: str) -> Path:
-    return ROOT_DIR / f"deliverable-manifest-{env}.json"
-
-
-def _archive_dir(env: str) -> Path:
-    return ROOT_DIR / f".deliverable-manifest-archive-{env}"
-
-
 def _archived_names(env: str) -> list[str]:
     """Oldest first — the names are timestamps."""
-    return sorted(p.name for p in _archive_dir(env).glob("*.json") if ARCHIVED_MANIFEST_NAME.match(p.name))
+    return sorted(p.name for p in manifest_archive_dir(env).glob("*.json") if ARCHIVED_MANIFEST_NAME.match(p.name))
 
 
 def archived_manifest_path(env: str, name: str) -> Path | None:
     if not isinstance(name, str) or not ARCHIVED_MANIFEST_NAME.match(name):
         return None
-    path = _archive_dir(env) / name
+    path = manifest_archive_dir(env) / name
     return path if path.is_file() else None
 
 
 def _manifest_path(env: str, name: str) -> Path | None:
-    return pending_manifest_path(env) if name == PENDING_MANIFEST else archived_manifest_path(env, name)
+    return manifest_path(env) if name == PENDING_MANIFEST else archived_manifest_path(env, name)
 
 
 def _read_manifest_file(path: Path) -> dict | None:
@@ -80,17 +73,17 @@ def list_manifests(env: str) -> list[dict]:
     """The pending manifest first (if any), then archived ones newest first. Archived manifests are the
     collector's untouched input copies, so their cases are still "started" and can be collected again."""
     manifests = []
-    if pending_manifest_path(env).is_file():
-        manifests.append(_manifest_summary(PENDING_MANIFEST, "pending", pending_manifest_path(env)))
+    if manifest_path(env).is_file():
+        manifests.append(_manifest_summary(PENDING_MANIFEST, "pending", manifest_path(env)))
     for name in reversed(_archived_names(env)):
-        manifests.append(_manifest_summary(name, "archived", _archive_dir(env) / name))
+        manifests.append(_manifest_summary(name, "archived", manifest_archive_dir(env) / name))
     return manifests
 
 
 def read_manifest(env: str, name: str | None = None) -> dict:
     if name is None:
         # default view: the pending manifest, else the last one the collector took
-        if pending_manifest_path(env).is_file():
+        if manifest_path(env).is_file():
             name = PENDING_MANIFEST
         elif archived := _archived_names(env):
             name = archived[-1]

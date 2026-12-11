@@ -44,6 +44,8 @@ SERVER_CODE = [
     ROOT_DIR / "scripts" / "control_panel.py",
     *sorted((ROOT_DIR / "utils" / "control_panel").glob("*.py")),
     ROOT_DIR / "utils" / "deliverable_types.py",
+    ROOT_DIR / "utils" / "config.py",
+    ROOT_DIR / "utils" / "deliverable_qa" / "common.py",
 ]
 
 

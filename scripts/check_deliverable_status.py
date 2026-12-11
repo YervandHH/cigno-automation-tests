@@ -21,7 +21,7 @@ from utils.api_auth import api_login
 from utils.cigno_api import CignoApi
 from utils.deliverable_status import FINISHED, NOT_STARTED, check_cases
 
-PENDING_MANIFEST = config.ROOT_DIR / f"deliverable-manifest-{config.ENV}.json"
+PENDING_MANIFEST = config.MANIFEST_PATH
 
 
 def _duration(seconds: float | None) -> str:

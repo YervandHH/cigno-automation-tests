@@ -9,6 +9,7 @@ The collector refreshes stale files on its own before the Client Facts check; ru
 to look at a client's facts before relying on them. Each research call takes a few minutes.
 """
 
+import argparse
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -17,7 +18,11 @@ from utils.deliverable_prompts import DATASET_BRIEFS
 
 
 def main() -> int:
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("clients", nargs="*", help="refresh these clients (default: stale or missing files only)")
+    parser.add_argument("--all", action="store_true", help="refresh every client")
+    parsed = parser.parse_args()
+    args = parsed.clients
     all_clients = sorted({b.client for b in DATASET_BRIEFS})
     unknown = set(args) - set(all_clients)
     if unknown:
@@ -25,7 +30,7 @@ def main() -> int:
         return 2
     if args:
         clients = args
-    elif "--all" in sys.argv[1:]:
+    elif parsed.all:
         clients = all_clients
     else:
         clients = [c for c in all_clients if client_facts.is_stale(client_facts.load(c))]
