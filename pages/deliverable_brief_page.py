@@ -66,7 +66,6 @@ class DeliverableBriefPage(BasePage):
         self._type_label: str | None = None
 
         # brief-first / framing
-        self.build_mode_panel = page.get_by_test_id("build-mode-panel")
         self.catalog_start_card = page.get_by_test_id("build-start-catalog")
         self.document_input = page.get_by_test_id("build-mode-brief").locator('input[type="file"]')
         # the chat-session start on dev since 2026-11-19: the brief in the composer, then "Suggest storyline"
@@ -100,12 +99,6 @@ class DeliverableBriefPage(BasePage):
         with contextlib.suppress(AssertionError):
             expect(self.standard_project_button.or_(self.catalog_start_card).first).to_be_visible(timeout=5_000)
         return self.standard_project_button.is_visible()
-
-    @allure.step("Open Build a deliverable")
-    def click_build_a_deliverable(self) -> None:
-        if self.standard_project_button.is_visible():
-            return  # already in build mode — no "Build a deliverable" step on this env
-        self.build_a_deliverable_button.click()
 
     @allure.step("Choose Standard project")
     def click_standard_project(self) -> None:

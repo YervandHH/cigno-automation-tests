@@ -5,7 +5,6 @@ from dataclasses import dataclass, field
 class ScopeField:
     key: str
     label: str
-    element_id: str
     widget: str
 
 
@@ -25,8 +24,8 @@ DELIVERABLE_TYPES: dict[str, DeliverableType] = {
             "business_unit_strategy",
             "Business Unit Strategy",
             scope_fields=(
-                ScopeField("business_unit", "Business Unit Name", "root_scope_business_unit", "text"),
-                ScopeField("geographical_scope", "Geographical Scope", "root_scope_geographical_scope", "tags"),
+                ScopeField("business_unit", "Business Unit Name", "text"),
+                ScopeField("geographical_scope", "Geographical Scope", "tags"),
             ),
         ),
         DeliverableType("data_maturity_assessment", "Data Maturity Assessment", requires_document=True),
@@ -35,23 +34,16 @@ DELIVERABLE_TYPES: dict[str, DeliverableType] = {
             "market_entry_strategy",
             "Market Entry Strategy",
             scope_fields=(
-                ScopeField("target_market", "Target Market", "root_scope_target_market", "tags"),
-                ScopeField(
-                    "product_or_service", "Product or Service to launch", "root_scope_product_or_service", "tags"
-                ),
+                ScopeField("target_market", "Target Market", "tags"),
+                ScopeField("product_or_service", "Product or Service to launch", "tags"),
             ),
         ),
         DeliverableType(
             "product_strategy",
             "Product Strategy",
             scope_fields=(
-                ScopeField(
-                    "product_or_service_scope",
-                    "Product or Service scope",
-                    "root_scope_product_or_service_scope",
-                    "tags",
-                ),
-                ScopeField("geographical_scope", "Geographical Scope", "root_scope_geographical_scope", "tags"),
+                ScopeField("product_or_service_scope", "Product or Service scope", "tags"),
+                ScopeField("geographical_scope", "Geographical Scope", "tags"),
             ),
         ),
         DeliverableType(
@@ -59,16 +51,16 @@ DELIVERABLE_TYPES: dict[str, DeliverableType] = {
             "Regulatory Change Management",
             requires_document=True,
             scope_fields=(
-                ScopeField("geographical_scope", "Geographical Scope", "root_scope_geographical_scope", "tags"),
-                ScopeField("regulation", "Regulation in scope", "root_scope_regulation", "text"),
+                ScopeField("geographical_scope", "Geographical Scope", "tags"),
+                ScopeField("regulation", "Regulation in scope", "text"),
             ),
         ),
         DeliverableType(
             "vendor_selection",
             "Vendor Selection",
             scope_fields=(
-                ScopeField("business_scope", "Business Scope", "root_scope_business_scope", "tags"),
-                ScopeField("target_market", "Target Market", "root_scope_target_market", "tags"),
+                ScopeField("business_scope", "Business Scope", "tags"),
+                ScopeField("target_market", "Target Market", "tags"),
             ),
         ),
     ]

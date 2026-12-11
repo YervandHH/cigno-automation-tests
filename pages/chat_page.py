@@ -22,12 +22,6 @@ class ChatPage(BasePage):
         expect(self.message_input).to_be_visible()
         return self
 
-    @allure.step("Start a new session")
-    def new_session(self) -> "ChatPage":
-        self.page.get_by_role("button", name="Launch a new session").click()
-        expect(self.message_input).to_be_visible()
-        return self
-
     @allure.step("Send: {text}")
     def send(self, text: str) -> None:
         self.message_input.fill(text)

@@ -141,9 +141,6 @@ class CignoApi:
             )
         return client_id
 
-    def delete_client(self, client_id: str) -> None:
-        self.delete("/api/clients", id=client_id)
-
     @allure.step("API: create project {name}")
     def create_project(self, client_id: str, name: str) -> str:
         body = {

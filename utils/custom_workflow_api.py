@@ -135,9 +135,6 @@ class CustomWorkflowApi:
             return existing, False
         return self.create_saved(name, brief, agent_names), True
 
-    def delete_saved(self, saved_id: str) -> None:
-        self.api.delete(f"/api/custom-projects/{saved_id}")
-
     @staticmethod
     def template_selection(saved: dict) -> dict:
         """The "user selection" the UI sends when a saved structure is picked as a whole."""
