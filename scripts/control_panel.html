@@ -225,13 +225,8 @@
     <div class="tabs" role="tablist" id="tabs"></div>
 
     <form class="panel" data-kind="full" data-tab="Full run">
-      <p class="hint">Starts the deliverables and the custom-workflow deliverables, optionally runs the chat regression while they generate, then optionally waits and builds the report.</p>
+      <p class="hint">Starts the deliverables, optionally runs the chat regression while they generate, then optionally waits and builds the report.</p>
       <div data-slot="generation"></div>
-      <fieldset>
-        <legend>Custom workflows</legend>
-        <label class="opt"><input type="checkbox" name="include_custom_workflow" checked> <span>Also create custom-workflow deliverables <small>(same runner as above; saved structures are created first if the account lacks them)</small></span></label>
-        <div data-custom-picker data-slot="custom_workflow"></div>
-      </fieldset>
       <fieldset>
         <legend>Chat regression</legend>
         <label class="opt"><input type="checkbox" name="include_chat" checked> Run the chat tests while deliverables generate</label>
@@ -255,19 +250,6 @@
       <p class="hint">Creates a project per type and starts generation. On dev there is no type picker: each type's brief is framed by Cigno (its questions get the suggested answers) before generating, about 4-5 min per case on either runner. Results land in the manifest for the report step.</p>
       <div data-slot="generation"></div>
       <button class="btn primary" type="submit">Queue generation</button>
-      <div class="form-error" role="alert"></div>
-    </form>
-
-    <form class="panel" data-kind="custom_workflow" data-tab="Custom workflow">
-      <p class="hint">Picks catalog agents (ad-hoc, or a saved structure that is created first if the account lacks it, otherwise used as is), answers the framing questions with the suggested options and starts generation. Roughly 3-5 min per case on either runner (dev asks up to three question rounds); the started deliverables go into the manifest, so the next report covers them.</p>
-      <div data-slot="custom_workflow"></div>
-      <fieldset>
-        <legend>Runner</legend>
-        <label class="opt"><input type="radio" name="runner" value="api" checked> API <small>fast, no browser clicks</small></label>
-        <label class="opt"><input type="radio" name="runner" value="ui"> UI <small>drives the catalog flow</small></label>
-        <label class="opt" data-ui-only><input type="checkbox" name="headed"> Show the browser (UI runner)</label>
-      </fieldset>
-      <button class="btn primary" type="submit">Queue custom workflow</button>
       <div class="form-error" role="alert"></div>
     </form>
 
@@ -458,7 +440,6 @@ function renderSlots() {
   $$('[data-slot="generation"]').forEach((el) => (el.innerHTML = generation));
   $$('[data-slot="report"]').forEach((el) => (el.innerHTML = report));
   $$('[data-slot="chat"]').forEach((el) => (el.innerHTML = chat));
-  $$('[data-slot="custom_workflow"]').forEach((el) => (el.innerHTML = `<fieldset><legend>Cases · ${allNone("cases")}</legend>${checkboxes("cases", config.custom_workflow_cases.map((c) => ({ value: c.key, label: c.label })), { checked: (c) => c.value !== "adhoc" })}</fieldset>`));
   $$('[data-slot="cleanup"]').forEach((el) => (el.innerHTML = checkboxes("targets", config.cleanup_targets.map((t) => ({ value: t.key, label: t.label })))));
 
   // the full run reuses the chat test picker when chat is included
@@ -490,9 +471,6 @@ function syncForm(form) {
   const include = $('[name="include_chat"]', form);
   const picker = $("[data-chat-picker]", form);
   if (include && picker) picker.hidden = !include.checked;
-  const includeCustom = $('[name="include_custom_workflow"]', form);
-  const customPicker = $("[data-custom-picker]", form);
-  if (includeCustom && customPicker) customPicker.hidden = !includeCustom.checked;
   const collect = $('[name="include_collect"]', form);
   const collectOptions = $("[data-collect-options]", form);
   if (collect && collectOptions) collectOptions.hidden = !collect.checked;

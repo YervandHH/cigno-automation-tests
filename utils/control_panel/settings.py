@@ -7,7 +7,6 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from utils.custom_workflow_cases import SAVED_WORKFLOW_CASES
 from utils.deliverable_qa.common import CHECK_ORDER, OPT_IN_CHECKS  # noqa: F401 (re-exported)
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -31,8 +30,6 @@ MAX_CLEANUP_DAYS = 365
 # ------------------------------------------------------------------------------------- commands
 UI_GENERATION_TEST = "tests/ui/deliverables/test_deliverable_generation.py::test_generate_deliverable"
 API_GENERATION_TEST = "tests/api/deliverables/test_deliverable_generation_api.py::test_generate_deliverable_via_api"
-UI_CUSTOM_WORKFLOW_TEST = "tests/ui/deliverables/test_custom_workflow_generation.py"
-API_CUSTOM_WORKFLOW_TEST = "tests/api/deliverables/test_custom_workflow_api.py"
 CHAT_TESTS_DIR = "tests/ui/chat"
 COLLECTOR = "scripts/collect_deliverable_results_and_notify.py"
 CHAT_COLLECTOR = "scripts/collect_chat_results.py"
@@ -48,10 +45,6 @@ CLEANUP_SCRIPTS = {
 RUNNERS = ("ui", "api")
 DELIVERABLE_FLOWS = ("auto", "brief", "typed")
 OUTPUT_FORMATS = ("pptx", "word")  # mirrors utils/config.py OUTPUT_FORMATS
-# (key, label) of every custom-workflow case: the ad-hoc one plus each saved structure (see utils/custom_workflow_cases)
-CUSTOM_WORKFLOW_CASES = [("adhoc", "Ad-hoc agents (Market Entry + Regulatory Impact)")] + [
-    (case.slug, f"Saved: {case.name}") for case in SAVED_WORKFLOW_CASES
-]
 # (key, label) of the collector's checks, in report order, and the ones it leaves out unless picked
 COLLECTOR_CHECKS = [(key, label) for label, key in CHECK_ORDER]
 

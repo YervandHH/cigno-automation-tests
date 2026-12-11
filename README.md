@@ -84,7 +84,8 @@ API tests have no `chromium-` prefix in their ids (e.g.
 Generation takes 20–40+ min server-side, so it is two jobs:
 
 1. **Start** — `test_generate_deliverable` (UI) or `test_generate_deliverable_via_api` (API), plus
-   the custom-workflow tests (`test_custom_workflow_*`), start one deliverable per case (8 types, one
+   the ad-hoc custom-workflow test (`test_create_custom_workflow_deliverable*`, catalog agents + prompt; run
+   it by path — the control panel doesn't), start one deliverable per case (8 types, one
    random dataset brief each — `utils/deliverable_cases.py`) in a new `<Client> QA Automation Project
    <ms>` and record it in `deliverable-manifest-<ENV>.json`. The manifest is merged by type label, so
    retrying one type keeps the others. Failed starts are recorded as `failed`.
@@ -143,8 +144,7 @@ uv run python scripts/control_panel.py            # http://127.0.0.1:8765  (--po
 ```
 
 Queues the jobs above from a browser: tabs **Full run** (start → optional chat → wait, default 30 min
-→ report), **Deliverables** (API or UI runner, any subset of types, flow, per-type Output), **Custom
-workflow**, **Chat**, **Report** (pending/archived manifest or pasted deliverable URLs → ad-hoc report;
+→ report), **Deliverables** (API or UI runner, any subset of types, flow, per-type Output), **Chat**, **Report** (pending/archived manifest or pasted deliverable URLs → ad-hoc report;
 check picker), **Cleanup** (dry run by default; also *Commit reviewed QA history*). An env switch picks
 `ENV` (envs with no usable env file are greyed out; prod asks for confirmation); the *Account* fields
 run a job as another user via the `*_OVERRIDE` vars (password kept in memory only).

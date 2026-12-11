@@ -22,7 +22,6 @@ from utils.control_panel.settings import (
     ALLURE_INDEX,
     CLEANUP_SCRIPTS,
     COLLECTOR_CHECKS,
-    CUSTOM_WORKFLOW_CASES,
     ENVS,
     MAX_BODY_BYTES,
     MAX_LOG_CHUNK,
@@ -68,7 +67,6 @@ def panel_config() -> dict:
             {"slug": t.slug, "label": t.label, "requires_document": t.requires_document}
             for t in DELIVERABLE_TYPES.values()
         ],
-        "custom_workflow_cases": [{"key": k, "label": label} for k, label in CUSTOM_WORKFLOW_CASES],
         "chat_tests": [{"name": t, "label": t.removeprefix("test_").replace("_", " ")} for t in chat_tests()],
         "checks": [{"key": k, "label": label, "default": k not in OPT_IN_CHECKS} for k, label in COLLECTOR_CHECKS],
         "cleanup_targets": [{"key": k, "label": k.replace("_", " ")} for k in CLEANUP_SCRIPTS],

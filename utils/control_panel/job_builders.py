@@ -9,7 +9,6 @@ from utils.config import manifest_path
 from utils.control_panel.jobs import Job, OptionError, Step
 from utils.control_panel.manifests import archived_manifest_path
 from utils.control_panel.settings import (
-    API_CUSTOM_WORKFLOW_TEST,
     API_GENERATION_TEST,
     CHAT_COLLECTOR,
     CHAT_TESTS_DIR,
@@ -17,7 +16,6 @@ from utils.control_panel.settings import (
     COLLECTOR,
     COLLECTOR_CHECKS,
     COMMIT_HISTORY,
-    CUSTOM_WORKFLOW_CASES,
     DELIVERABLE_FLOWS,
     DELIVERABLE_URL,
     ENVS,
@@ -30,7 +28,6 @@ from utils.control_panel.settings import (
     PYTHON,
     RUNNERS,
     STATE_DIR,
-    UI_CUSTOM_WORKFLOW_TEST,
     UI_GENERATION_TEST,
     chat_tests,
     now,
@@ -121,35 +118,6 @@ def _generation_step(options: dict) -> Step:
     return Step(label, _pytest(targets, headed=_headed(options, runner)), env=env, continue_on_failure=True)
 
 
-def _custom_workflow_step(options: dict) -> Step:
-    """Custom-workflow deliverables (catalog agents + prompt + framing questions): the ad-hoc case and/or saved
-    structures, which the tests create first if the account lacks them. Like the standard generation run, the tests
-    record each case in the manifest, so the collector reports on them."""
-    runner = _runner(options)
-    all_cases = [key for key, _ in CUSTOM_WORKFLOW_CASES]
-    cases = _subset(options, "cases", all_cases)
-    if not cases:
-        raise OptionError("pick at least one custom-workflow case")
-    file, suffix, prefix = (
-        (API_CUSTOM_WORKFLOW_TEST, "_via_api", "") if runner == "api" else (UI_CUSTOM_WORKFLOW_TEST, "", "chromium-")
-    )
-    if cases == all_cases:
-        targets = [file]
-    else:
-        targets = [
-            f"{file}::test_create_custom_workflow_deliverable{suffix}"
-            if case == "adhoc"
-            else f"{file}::test_generate_from_saved_custom_workflow{suffix}[{prefix}{case}]"
-            for case in cases
-        ]
-    # a failed case is recorded in the manifest as "failed" — still worth collecting the rest
-    return Step(
-        f"Create {len(cases)} custom-workflow deliverable(s) via {runner.upper()}",
-        _pytest(targets, headed=_headed(options, runner)),
-        continue_on_failure=True,
-    )
-
-
 def _chat_steps(options: dict) -> list[Step]:
     available = chat_tests()
     tests = _subset(options, "chat_tests", available)
@@ -229,9 +197,6 @@ def _collect_step(options: dict, env: str, *, manifest: str | None = None) -> St
 
 def _full_run_steps(options: dict, env: str) -> tuple[list[Step], str]:
     steps = [_generation_step(options)]
-    # same runner/headed options as the standard generation; `cases` picks which custom workflows
-    if options.get("include_custom_workflow", True):
-        steps.append(_custom_workflow_step(options))
     if _bool(options, "include_chat"):
         steps += _chat_steps(options)
     # off: stop after starting the runs and collect later (Report tab, or a separately scheduled collector)
@@ -293,8 +258,6 @@ def build_job(kind: str, env: str, options: dict, account_email: str | None = No
         steps, title = _full_run_steps(options, env)
     elif kind == "generate":
         steps, title = [_generation_step(options)], "Generate deliverables"
-    elif kind == "custom_workflow":
-        steps, title = [_custom_workflow_step(options)], "Custom workflow"
     elif kind == "chat":
         steps, title = _chat_steps(options), "Chat regression"
     elif kind == "collect":
