@@ -1,7 +1,7 @@
 [project]
 name = "cigno-automation-tests"
 version = "0.1.0"
-description = "Playwright + pytest UI automation for staging-app.cignoai.com"
+description = "pytest + Playwright UI and API test suite for the Cigno app"
 requires-python = ">=3.12"
 dependencies = []
 
@@ -56,7 +56,7 @@ ignore = [
     "E501",   # line length is the formatter's job (line-length above), not a hard lint error
     "RUF001", # this suite deliberately matches real UI text/model output using curly quotes,
     "RUF002", # em dashes, and other "ambiguous" typographic characters (see e.g.
-    "RUF003", # utils/chat_leak_signatures.py) — flagging them as suspicious is just noise here
+    "RUF003", # tests/ui/chat/cases/chat_leak_signatures.py) — flagging them as suspicious is just noise here
 ]
 
 [tool.ruff.format]
