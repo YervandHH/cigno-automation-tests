@@ -1,6 +1,6 @@
 """Create and start a framed deliverable through the app's own API, without the browser. Two entry points:
 
-  * custom workflow — the "Select analysis units from catalog" flow: agents (or a saved structure) + a prompt.
+  * custom workflow — the "Select analysis units from catalog" flow: agents + a prompt.
   * brief-first — dev's only build flow since 2026-11: a brief (+ documents) in a project, nothing picked; the
     framing chooses the sections itself (create_and_generate_from_brief).
 
@@ -25,7 +25,6 @@ import re
 import secrets
 import time
 from pathlib import Path
-from typing import Any
 
 import allure
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -102,63 +101,6 @@ class CustomWorkflowApi:
             "custom_project_type": "Custom structure",
             "selection_kind": "modules",
             "nodes": self.selection_nodes(agent_names),
-        }
-
-    # --- saved custom structures ("deliverable templates") -----------------------------------------------------
-
-    def find_saved(self, name: str) -> dict | None:
-        """The account's saved custom structure with this exact name, if any."""
-        projects = self.api.get("/api/custom-projects")["customProjects"]
-        return next((p for p in projects if p["name"] == name and p.get("is_active", True)), None)
-
-    @allure.step("API: save custom structure {name}")
-    def create_saved(self, name: str, brief: str, agent_names: list[str] | tuple[str, ...]) -> dict:
-        catalog = self._catalog()
-        template = catalog["templates"][0]
-        agents = [
-            {
-                "agentId": agent["agentId"],
-                "name": agent["name"],
-                "description": agent.get("description", ""),
-                "templateId": template["templateId"],
-                "templateTitle": template["title"],
-            }
-            for agent in self._resolve_agents(catalog, agent_names)
-        ]
-        return self.api.post("/api/custom-projects", {"name": name, "prompt": brief, "agents": agents})["customProject"]
-
-    def ensure_saved(self, name: str, brief: str, agent_names: list[str] | tuple[str, ...]) -> tuple[dict, bool]:
-        """The saved structure called `name`, created first (from the agents + brief) if the account lacks it.
-        An existing one is used as it is. Returns (structure, created)."""
-        existing = self.find_saved(name)
-        if existing:
-            return existing, False
-        return self.create_saved(name, brief, agent_names), True
-
-    def delete_saved(self, saved_id: str) -> None:
-        self.api.delete(f"/api/custom-projects/{saved_id}")
-
-    @staticmethod
-    def template_selection(saved: dict) -> dict:
-        """The "user selection" the UI sends when a saved structure is picked as a whole."""
-        return {
-            "selected_type_id": PROJECT_TYPE,
-            "deliverable_type": DELIVERABLE_TYPE,
-            "custom_project_type": saved["name"],
-            "custom_project_id": saved["_id"],
-            "selection_kind": "template",
-            "nodes": [
-                {
-                    "key": f"template:{saved['_id']}/agent:{agent['agentId']}",
-                    "order": order,
-                    "agent_id": agent["agentId"],
-                    "name": agent["name"],
-                    "description": agent.get("description", ""),
-                    "template_id": agent["templateId"],
-                    "layout_name": agent["templateTitle"],
-                }
-                for order, agent in enumerate(saved["agents"], start=1)
-            ],
         }
 
     # --- framing (karapp chat) ---------------------------------------------------------------------------------
@@ -286,7 +228,7 @@ class CustomWorkflowApi:
 
     @staticmethod
     def selection_context(selection: dict) -> dict:
-        """`selection` is module_selection(...) or template_selection(...)."""
+        """`selection` is module_selection(...)."""
         return {"type": "context", "title": "user selection", "body": selection}
 
     @allure.step("API: frame the brief")
@@ -311,10 +253,6 @@ class CustomWorkflowApi:
         """Agents picked one by one. Returns {"deliverable_id", "run_id", "workflow_id", "chat_id", "plan"} once
         generation has started."""
         return self._generate(prompt, [self.selection_context(self.module_selection(agent_names))])
-
-    def create_and_generate_from_saved(self, saved: dict, prompt: str | None = None) -> dict:
-        """A saved structure picked as a whole; its saved brief is the prompt unless one is given."""
-        return self._generate(prompt or saved["prompt"], [self.selection_context(self.template_selection(saved))])
 
     def create_and_generate_from_brief(
         self, brief: str, project: dict, document_path: Path | None = None, output_format: str = "pptx"
@@ -347,8 +285,6 @@ class CustomWorkflowApi:
         # a Word template picked under "Word documents" (captured 2026-12-06): deck_template_id stays as above, the
         # Word one goes out as word_template_id and replaces every section's template
         word_template_id = self.api.word_template_id() if word else None
-        if word_template_id:
-            node_template_id = word_template_id
         timeline = extracted.get("timeline")
         form_values = {**(BRIEF_FIRST_FORM_DEFAULTS if project else {}), **extracted, "is_independent_type": True}
         if deck_template_id:
@@ -414,19 +350,7 @@ class CustomWorkflowApi:
                 "deliverableType": draft["deliverable_type"],
                 "deliverable_form_values": form_values,
             }
-        generation_input = _drop_empty(generation_input)
-        started: dict[str, Any] = self.api.post(
-            "/api/ai/generate-research-v3",
-            {
-                "input": json.dumps(generation_input, ensure_ascii=False),
-                "project_type": PROJECT_TYPE,
-                "deliverableId": deliverable_id,
-            },
-        )
-        if not started.get("runId") or not started.get("workflowId"):
-            raise CignoApiError(
-                f"generate-research-v3 for deliverable {deliverable_id} returned no runId/workflowId: {started}"
-            )
+        started = self.api.start_generation(deliverable_id, PROJECT_TYPE, _drop_empty(generation_input))
         self.api.create_research_pointer(
             deliverable_id, started, title=f"{project['name']} Research" if project else None
         )

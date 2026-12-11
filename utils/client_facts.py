@@ -12,12 +12,12 @@ from datetime import UTC, date, datetime
 
 from utils import config
 from utils.content_coherence import MAX_DELIVERABLE_CHARS, SectionText, _clean_quote, _normalize
-from utils.deliverable_prompts import brief_for_question
 from utils.report_doc import run_claude
 from utils.slug import param_id as slugify
 
 FACTS_DIR = config.ROOT_DIR / "tests" / "ui" / "deliverables" / "fixtures" / "client_facts"
 MAX_AGE_DAYS = 30
+# a research that comes back with fewer sourced facts than this counts as failed (the prompt asks for 12 to 20)
 MIN_FACTS = 8
 
 RESEARCH_SYSTEM_PROMPT = (
@@ -72,12 +72,6 @@ _CATEGORY_LABELS = {"WRONG_FACT": "Wrong client fact", "OUTDATED_FACT": "Outdate
 
 class ClientFactsUnavailable(Exception):
     """The claude CLI failed or timed out — a tooling problem, not a finding about the deliverable."""
-
-
-def client_for_question(question: str | None) -> str | None:
-    """The dataset brief's client for a manifest case — the manifest records the brief text, not the client."""
-    brief = brief_for_question(question)
-    return brief.client if brief else None
 
 
 def facts_path(client: str):

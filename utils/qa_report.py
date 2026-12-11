@@ -1,3 +1,10 @@
+"""The Daily QA Report's HTML (build_report_html, styled by qa_report_head.html) and its issue history.
+
+A report run stages today's journey status and open issues to qa-report-pending-history-<env>.json; only
+scripts/commit_qa_history.py, run once a person has reviewed the report, promotes it to qa-report-history-<env>.json,
+which the next report's trend and newly-broken/fixed diff compare against.
+"""
+
 import html
 import itertools
 import json

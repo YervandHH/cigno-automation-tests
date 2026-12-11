@@ -15,8 +15,9 @@ from playwright.sync_api import Browser, Error, Page
 from pages.login_page import LoginPage
 from utils import config
 from utils.api_client import ApiClient
+from utils.deliverable_cases import Manifest
 
-MANIFEST_PATH = config.ROOT_DIR / f"deliverable-manifest-{config.ENV}.json"
+MANIFEST_PATH = config.MANIFEST_PATH
 
 # Each chat case module picks its random case at import time, from its own *_CASE_SEED env var (random when
 # unset). Pin every unset one here — conftest loads before the test modules — and report them, so a run's
@@ -40,6 +41,28 @@ def _chat_case_seeds() -> str:
 
 def pytest_report_header(config) -> str:
     return f"chat case seeds (export to reproduce these test ids): {_chat_case_seeds()}"
+
+
+# What a bare `pytest` (no path, no -m) leaves out: real deliverable generations (billable, minutes each), the chat
+# regression (LLM calls) and tests/setup (creates real workspaces and users). Name a path or a marker to run them.
+LIVE_ONLY_DIRS = ("tests/ui/deliverables", "tests/api/deliverables", "tests/ui/chat", "tests/setup")
+
+
+def pytest_collection_modifyitems(config, items) -> None:
+    if config.args_source != pytest.Config.ArgsSource.TESTPATHS or config.option.markexpr:
+        return
+    root = Path(config.rootpath)
+    live_only = [root / d for d in LIVE_ONLY_DIRS]
+    keep, skipped = [], []
+    for item in items:
+        (skipped if any(item.path.is_relative_to(d) for d in live_only) else keep).append(item)
+    if skipped:
+        config.hook.pytest_deselected(items=skipped)
+        items[:] = keep
+        config.get_terminal_writer().line(
+            f"bare `pytest`: deselected {len(skipped)} live test(s) under {', '.join(LIVE_ONLY_DIRS)} — "
+            "pass a path (or -m) to run them"
+        )
 
 
 @pytest.fixture(scope="session")
@@ -88,7 +111,7 @@ def api_client(base_url: str) -> ApiClient:
 # Shared by the UI and API deliverable-generation runs: both append to the manifest the results collector reads.
 @pytest.fixture(scope="session")
 def manifest():
-    cases = []
+    cases = Manifest()
     yield cases
 
     # Merge with whatever is already on disk, keyed by type_label, instead of overwriting it
@@ -110,6 +133,8 @@ def manifest():
     )
 
 
+# Session-scoped so the whole run logs in through Auth0 once; each deliverable test opens its own tab in this context
+# (tests/ui/deliverables/conftest.py overrides `page` for that).
 @pytest.fixture(scope="session")
 def logged_in_context(browser: Browser, base_url: str, credentials: tuple[str, str]):
     context = browser.new_context(base_url=base_url)
@@ -150,7 +175,7 @@ def test_accounts(playwright, browser: Browser):
 class TestData:
     """One test's view of test_accounts: what it creates is deleted when it ends."""
 
-    __test__ = False
+    __test__ = False  # named Test*, but not a test class: keeps pytest from collecting it
 
     def __init__(self, accounts, scope: str):
         self.accounts = accounts

@@ -1,7 +1,7 @@
-import os
 import random
 
 from tests.ui.chat.cases.competitive_landscape import ALL_COUNTRIES
+from tests.ui.chat.cases.seeding import generate_cases
 from utils.slug import slug
 
 TOPICS = [
@@ -42,10 +42,4 @@ CASE_GENERATORS = [_topic_country_brief, _build_me_brief]
 
 
 def make_random_cases(count: int) -> list[dict]:
-    seed = os.environ.get(SEED_ENV_VAR)
-    rng = random.Random(int(seed)) if seed else random.Random()
-    if count <= len(CASE_GENERATORS):
-        generators = rng.sample(CASE_GENERATORS, count)
-    else:
-        generators = [rng.choice(CASE_GENERATORS) for _ in range(count)]
-    return [gen(rng) for gen in generators]
+    return generate_cases(SEED_ENV_VAR, CASE_GENERATORS, count)

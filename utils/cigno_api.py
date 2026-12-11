@@ -141,9 +141,6 @@ class CignoApi:
             )
         return client_id
 
-    def delete_client(self, client_id: str) -> None:
-        self.delete("/api/clients", id=client_id)
-
     @allure.step("API: create project {name}")
     def create_project(self, client_id: str, name: str) -> str:
         body = {
@@ -298,14 +295,19 @@ class CignoApi:
         }
         deliverable_id = self.post("/api/deliverables", draft)["deliverable"]["_id"]
 
+        generation_input = self._generation_input(form_values, draft, type_slug, name, client_name, project_name)
+        started = self.start_generation(deliverable_id, type_slug, generation_input)
+        self.create_research_pointer(deliverable_id, started)
+        return {"deliverable_id": deliverable_id, "run_id": started["runId"], "workflow_id": started["workflowId"]}
+
+    def start_generation(self, deliverable_id: str, project_type: str, generation_input: dict) -> dict:
+        """POST /api/ai/generate-research-v3 — starts the deliverable's karapp run. Returns the response (runId,
+        workflowId, parallelWorkflow, SSE endpoints), which create_research_pointer() then records."""
         started = self.post(
             "/api/ai/generate-research-v3",
             {
-                "input": json.dumps(
-                    self._generation_input(form_values, draft, type_slug, name, client_name, project_name),
-                    ensure_ascii=False,
-                ),
-                "project_type": type_slug,
+                "input": json.dumps(generation_input, ensure_ascii=False),
+                "project_type": project_type,
                 "deliverableId": deliverable_id,
             },
         )
@@ -313,8 +315,7 @@ class CignoApi:
             raise CignoApiError(
                 f"generate-research-v3 for deliverable {deliverable_id} returned no runId/workflowId: {started}"
             )
-        self.create_research_pointer(deliverable_id, started)
-        return {"deliverable_id": deliverable_id, "run_id": started["runId"], "workflow_id": started["workflowId"]}
+        return started
 
     def create_research_pointer(self, deliverable_id: str, started: dict, title: str | None = None) -> None:
         """Link the deliverable to its karapp run. The deliverable page writes this right after starting the run;

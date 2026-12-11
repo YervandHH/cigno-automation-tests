@@ -1,7 +1,7 @@
-import os
 import random
 
 from tests.ui.chat.cases.competitive_landscape import PAIRS
+from tests.ui.chat.cases.seeding import seeded_rng
 from utils.slug import slug
 
 SEED_ENV_VAR = "FRENCH_CASE_SEED"
@@ -23,6 +23,5 @@ CASE_GENERATORS = [_shortlist_case]
 
 
 def make_random_cases(count: int) -> list[dict]:
-    seed = os.environ.get(SEED_ENV_VAR)
-    rng = random.Random(int(seed)) if seed else random.Random()
+    rng = seeded_rng(SEED_ENV_VAR)
     return [rng.choice(CASE_GENERATORS)(rng) for _ in range(count)]

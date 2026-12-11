@@ -90,7 +90,6 @@
   }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
   .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); }
-  .card-body { padding: 16px 18px; }
   .stack { display: grid; gap: 20px; min-width: 0; }
   .stack > *, main > * { min-width: 0; }
 
@@ -226,13 +225,8 @@
     <div class="tabs" role="tablist" id="tabs"></div>
 
     <form class="panel" data-kind="full" data-tab="Full run">
-      <p class="hint">Starts the deliverables and the custom-workflow deliverables, optionally runs the chat regression while they generate, then optionally waits and builds the report.</p>
+      <p class="hint">Starts the deliverables, optionally runs the chat regression while they generate, then optionally waits and builds the report.</p>
       <div data-slot="generation"></div>
-      <fieldset>
-        <legend>Custom workflows</legend>
-        <label class="opt"><input type="checkbox" name="include_custom_workflow" checked> <span>Also create custom-workflow deliverables <small>(same runner as above; saved structures are created first if the account lacks them)</small></span></label>
-        <div data-custom-picker data-slot="custom_workflow"></div>
-      </fieldset>
       <fieldset>
         <legend>Chat regression</legend>
         <label class="opt"><input type="checkbox" name="include_chat" checked> Run the chat tests while deliverables generate</label>
@@ -256,19 +250,6 @@
       <p class="hint">Creates a project per type and starts generation. On dev there is no type picker: each type's brief is framed by Cigno (its questions get the suggested answers) before generating, about 4-5 min per case on either runner. Results land in the manifest for the report step.</p>
       <div data-slot="generation"></div>
       <button class="btn primary" type="submit">Queue generation</button>
-      <div class="form-error" role="alert"></div>
-    </form>
-
-    <form class="panel" data-kind="custom_workflow" data-tab="Custom workflow">
-      <p class="hint">Picks catalog agents (ad-hoc, or a saved structure that is created first if the account lacks it, otherwise used as is), answers the framing questions with the suggested options and starts generation. Roughly 3-5 min per case on either runner (dev asks up to three question rounds); the started deliverables go into the manifest, so the next report covers them.</p>
-      <div data-slot="custom_workflow"></div>
-      <fieldset>
-        <legend>Runner</legend>
-        <label class="opt"><input type="radio" name="runner" value="api" checked> API <small>fast, no browser clicks</small></label>
-        <label class="opt"><input type="radio" name="runner" value="ui"> UI <small>drives the catalog flow</small></label>
-        <label class="opt" data-ui-only><input type="checkbox" name="headed"> Show the browser (UI runner)</label>
-      </fieldset>
-      <button class="btn primary" type="submit">Queue custom workflow</button>
       <div class="form-error" role="alert"></div>
     </form>
 
@@ -356,7 +337,16 @@ const store = {
   get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(key, value); } catch {} },
 };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const JOBS_POLL_MS = 2000;         // jobs list + the selected job's log
+const PAGE_POLL_MS = 15000;        // reports + manifest
+const LOG_NEXT_CHUNK_MS = 50;      // the server sends a long log in chunks — fetch the rest right away
+const RESTART_TIMEOUT_MS = 30000;  // how long to wait for a restarted panel to answer again
+const RESTART_FIRST_POLL_MS = 800;
+const RESTART_POLL_MS = 500;
+const ERROR_PREVIEW_CHARS = 160;   // longer manifest errors are cut in the table
 
 let config = null;
 let env = store.get("cp-env", "dev");
@@ -368,6 +358,7 @@ let logGen = 0;            // bumped on every job switch — a response for an o
 let logPlaceholder = false; // #log holds a "waiting…" line, not output
 let logDone = false;       // the selected job finished and its whole log has been read
 
+// X-Control-Panel: the server refuses POSTs without it, which a cross-site form can't set
 async function api(path, options = {}) {
   const response = await fetch(path, {
     ...options,
@@ -449,7 +440,6 @@ function renderSlots() {
   $$('[data-slot="generation"]').forEach((el) => (el.innerHTML = generation));
   $$('[data-slot="report"]').forEach((el) => (el.innerHTML = report));
   $$('[data-slot="chat"]').forEach((el) => (el.innerHTML = chat));
-  $$('[data-slot="custom_workflow"]').forEach((el) => (el.innerHTML = `<fieldset><legend>Cases · ${allNone("cases")}</legend>${checkboxes("cases", config.custom_workflow_cases.map((c) => ({ value: c.key, label: c.label })), { checked: (c) => c.value !== "adhoc" })}</fieldset>`));
   $$('[data-slot="cleanup"]').forEach((el) => (el.innerHTML = checkboxes("targets", config.cleanup_targets.map((t) => ({ value: t.key, label: t.label })))));
 
   // the full run reuses the chat test picker when chat is included
@@ -481,9 +471,6 @@ function syncForm(form) {
   const include = $('[name="include_chat"]', form);
   const picker = $("[data-chat-picker]", form);
   if (include && picker) picker.hidden = !include.checked;
-  const includeCustom = $('[name="include_custom_workflow"]', form);
-  const customPicker = $("[data-custom-picker]", form);
-  if (includeCustom && customPicker) customPicker.hidden = !includeCustom.checked;
   const collect = $('[name="include_collect"]', form);
   const collectOptions = $("[data-collect-options]", form);
   if (collect && collectOptions) collectOptions.hidden = !collect.checked;
@@ -637,7 +624,7 @@ async function refreshLog() {
     }
     logOffset = data.offset;
     logDone = !["queued", "running"].includes(data.status) && data.offset >= data.size;
-    if (data.offset < data.size) setTimeout(refreshLog, 50); // more than one chunk waiting
+    if (data.offset < data.size) setTimeout(refreshLog, LOG_NEXT_CHUNK_MS); // more than one chunk waiting
   } catch {
   } finally {
     logBusy = false;
@@ -681,14 +668,14 @@ $("#banner-action").addEventListener("click", async (e) => {
   restarting = true;
   $("#banner-text").textContent = "Restarting the panel…";
   e.target.disabled = true;
-  const deadline = Date.now() + 30000;
-  await new Promise((r) => setTimeout(r, 800));
+  const deadline = Date.now() + RESTART_TIMEOUT_MS;
+  await sleep(RESTART_FIRST_POLL_MS);
   while (Date.now() < deadline) {
     try {
       await api("/api/config");
       return location.reload();
     } catch {
-      await new Promise((r) => setTimeout(r, 500));
+      await sleep(RESTART_POLL_MS);
     }
   }
   $("#banner-text").textContent = "The panel didn't come back — check the terminal it runs in.";
@@ -714,16 +701,14 @@ $("#jobs").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-job]");
   if (btn) selectJob(btn.dataset.job);
 });
-$("#cancel-job").addEventListener("click", async () => {
-  if (selectedJob && confirm("Cancel this job? A running step is stopped.")) {
-    await api(`/api/jobs/${encodeURIComponent(selectedJob)}/cancel`, { method: "POST" }).catch((err) => alert(err.message));
-    refreshJobs();
-  }
-});
-$("#skip-wait").addEventListener("click", async () => {
-  await api(`/api/jobs/${encodeURIComponent(selectedJob)}/skip-wait`, { method: "POST" }).catch((err) => alert(err.message));
+async function jobAction(action) {
+  await api(`/api/jobs/${encodeURIComponent(selectedJob)}/${action}`, { method: "POST" }).catch((err) => alert(err.message));
   refreshJobs();
+}
+$("#cancel-job").addEventListener("click", () => {
+  if (selectedJob && confirm("Cancel this job? A running step is stopped.")) jobAction("cancel");
 });
+$("#skip-wait").addEventListener("click", () => jobAction("skip-wait"));
 $("#commit-history").addEventListener("click", () => {
   if (confirm(`Promote the reviewed qa-report-pending-history into qa-report-history for ${env}?`)) submitForm($('form[data-kind="cleanup"]'), "commit_history");
 });
@@ -753,6 +738,8 @@ function manifestLabel(m) {
   return `${when} — ${m.cases} deliverable${m.cases === 1 ? "" : "s"}`;
 }
 
+const manifestQuery = (forEnv, name) => `env=${forEnv}${name ? `&name=${encodeURIComponent(name)}` : ""}`;
+
 async function refreshManifestList() {
   const forEnv = env;
   try {
@@ -779,7 +766,7 @@ async function refreshManifest() {
   if (!(await refreshManifestList())) return;
   const forEnv = env, name = selectedManifest[env];
   try {
-    const data = await api(`/api/manifest?env=${forEnv}${name ? `&name=${encodeURIComponent(name)}` : ""}`);
+    const data = await api(`/api/manifest?${manifestQuery(forEnv, name)}`);
     if (forEnv !== env) return;
     $("#manifest-note").textContent = !data.source ? `none for ${env}` :
       data.source === "pending" ? `pending · waiting for the report step` : `archived · ${data.file.replace(".json", "")}`;
@@ -788,7 +775,7 @@ async function refreshManifest() {
     $("#manifest").innerHTML = data.cases.length ? data.cases.map((c) => `
       <tr>
         <td>${esc(c.type_label)}</td>
-        <td><span class="pill s-${statusClass(c.status)}">${esc(c.status)}</span>${c.error ? `<div class="note">${esc(c.error.slice(0, 160))}</div>` : ""}</td>
+        <td><span class="pill s-${statusClass(c.status)}">${esc(c.status)}</span>${c.error ? `<div class="note">${esc(c.error.slice(0, ERROR_PREVIEW_CHARS))}</div>` : ""}</td>
         <td>${generationCell(generation, c)}</td>
         <td>${esc(c.runner || "ui")}</td>
         <td>${c.output_format === "word" ? "Word" : "PPTX"}</td>
@@ -803,7 +790,7 @@ async function refreshManifest() {
 const generationStatus = {};
 const generationClass = { finished: "passed", running: "running", failed: "failed", not_started: "skipped", unknown: "pending" };
 
-function fmtDuration(seconds) {
+function fmtSeconds(seconds) {
   if (seconds == null) return "";
   const m = Math.floor(seconds / 60), h = Math.floor(m / 60);
   return h ? `${h}h ${m % 60}m` : `${m}m`;
@@ -811,12 +798,12 @@ function fmtDuration(seconds) {
 
 function generationCell(generation, c) {
   if (!generation?.results) return `<span class="note">${generation?.checking ? "checking…" : "—"}</span>`;
-  const r = (generation.results || []).find((x) => x.deliverable_url === c.deliverable_url && x.type_label === c.type_label);
+  const r = generation.results.find((x) => x.deliverable_url === c.deliverable_url && x.type_label === c.type_label);
   if (!r) return '<span class="note">—</span>';
   const label = r.state === "failed" && r.karapp_status ? r.karapp_status : r.state.replace("_", " ");
-  const time = r.seconds == null ? "" : r.completed_at ? `took ${fmtDuration(r.seconds)}` : `${fmtDuration(r.seconds)} so far`;
+  const time = r.seconds == null ? "" : r.completed_at ? `took ${fmtSeconds(r.seconds)}` : `${fmtSeconds(r.seconds)} so far`;
   const detail = [time, r.state === "not_started" ? "" : r.error].filter(Boolean).join(" · ");
-  return `<span class="pill s-${generationClass[r.state] || "pending"}">${esc(label)}</span>${detail ? `<div class="note">${esc(detail.slice(0, 160))}</div>` : ""}`;
+  return `<span class="pill s-${generationClass[r.state] || "pending"}">${esc(label)}</span>${detail ? `<div class="note">${esc(detail.slice(0, ERROR_PREVIEW_CHARS))}</div>` : ""}`;
 }
 
 function renderGenerationNote(generation) {
@@ -838,7 +825,7 @@ $("#check-generation").addEventListener("click", async (e) => {
   button.disabled = true;
   refreshManifest();
   try {
-    const data = await api(`/api/manifest/status?env=${forEnv}${name ? `&name=${encodeURIComponent(name)}` : ""}`);
+    const data = await api(`/api/manifest/status?${manifestQuery(forEnv, name)}`);
     generationStatus[key] = data.error ? { error: data.error } : data;
   } catch (err) {
     generationStatus[key] = { error: err.message };
@@ -868,8 +855,8 @@ $("#manifest-select").addEventListener("change", (e) => {
   if (selectedJob) selectJob(selectedJob);
   refreshReports();
   refreshManifest();
-  setInterval(() => { refreshJobs(); refreshLog(); }, 2000);
-  setInterval(() => { refreshReports(); refreshManifest(); }, 15000);
+  setInterval(() => { refreshJobs(); refreshLog(); }, JOBS_POLL_MS);
+  setInterval(() => { refreshReports(); refreshManifest(); }, PAGE_POLL_MS);
 })();
 </script>
 </body>

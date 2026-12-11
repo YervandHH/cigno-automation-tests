@@ -1,4 +1,5 @@
-import time
+from collections.abc import Callable
+from urllib.parse import urlparse
 
 import allure
 import pytest
@@ -6,7 +7,17 @@ from playwright.sync_api import Page
 
 from pages.dashboard_page import DashboardPage
 from pages.left_nav_page import LeftNavPage
+from utils.deliverable_cases import qa_project_name
 from utils.deliverable_prompts import CLIENT_WEBSITES
+
+# After Generate, the deliverable page starts the karapp run and only then writes the research record that links
+# the deliverable to it (POST /api/research). Moving on before that leaves the deliverable empty for good, so the
+# tests wait for that call.
+RESEARCH_LINK_TIMEOUT_MS = 120_000
+
+
+def _is_research_link(response) -> bool:
+    return response.request.method == "POST" and urlparse(response.url).path == "/api/research"
 
 
 @pytest.fixture
@@ -32,8 +43,7 @@ def client_and_project(logged_in_session_page: Page):
     left_nav = LeftNavPage(logged_in_session_page)
 
     def make(client_label: str) -> tuple[str, str]:
-        suffix = str(int(time.time() * 1000))
-        project_name = f"{client_label} QA Automation Project {suffix}"
+        project_name = qa_project_name(client_label)
 
         with allure.step(f"Set up project for this deliverable case under client {client_label}"):
             if not left_nav.has_client(client_label):
@@ -43,3 +53,18 @@ def client_and_project(logged_in_session_page: Page):
         return client_label, project_name
 
     yield make
+
+
+@pytest.fixture
+def start_generation(logged_in_session_page: Page):
+    """start_generation(generate) clicks Generate (the given page action) and waits until the deliverable is linked
+    to its run and the page is on the deliverable."""
+    page = logged_in_session_page
+
+    def run(generate: Callable[[], None]) -> None:
+        with page.expect_response(_is_research_link, timeout=RESEARCH_LINK_TIMEOUT_MS) as link:
+            generate()
+        assert link.value.ok, f"Linking the deliverable to its run failed: POST /api/research → {link.value.status}"
+        assert "/deliverable/" in page.url, f"Not on a deliverable page: {page.url}"
+
+    return run

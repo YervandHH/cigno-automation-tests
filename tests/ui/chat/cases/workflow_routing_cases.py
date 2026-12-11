@@ -1,5 +1,4 @@
-import os
-import random
+from tests.ui.chat.cases.seeding import seeded_rng
 
 SEED_ENV_VAR = "WORKFLOW_ROUTING_CASE_SEED"
 
@@ -13,6 +12,4 @@ CASES = [
 
 
 def make_random_cases(count: int) -> list[dict]:
-    seed = os.environ.get(SEED_ENV_VAR)
-    rng = random.Random(int(seed)) if seed else random.Random()
-    return rng.sample(CASES, count)
+    return seeded_rng(SEED_ENV_VAR).sample(CASES, count)

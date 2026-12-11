@@ -383,8 +383,18 @@ SCREENSHOT_MAX_VIEWPORT_HEIGHT = 6000
 
 
 class DeliverableSection:
+    TOOLTIP_TIMEOUT_MS = 3_000
+    EXPAND_TIMEOUT_MS = 5_000
+    SOURCES_CARD_TIMEOUT_MS = 5_000
+    # the Sources card swaps in place when moving between sections; time for it to re-render with this one's rows
+    SOURCES_CARD_SETTLE_MS = 1_200
+    SOURCE_OPEN_TIMEOUT_MS = 15_000
+    # a tab switch or viewport resize re-laying out the section
+    RENDER_SETTLE_MS = 300
+
     def __init__(self, locator: Locator):
         self.locator = locator
+        # the section header's spans; the second one is the type tag
         self._header_spans = locator.locator("div.flex.items-start.gap-2 > span")
         # the rendered section body; normally one, but code below iterates over all where that matters
         self._layout_body = locator.locator('[data-layout-content="true"]')
@@ -411,7 +421,7 @@ class DeliverableSection:
         badge.first.hover()
         tooltip = self.locator.page.locator('[role="tooltip"]')
         try:
-            expect(tooltip).to_be_visible(timeout=3_000)
+            expect(tooltip).to_be_visible(timeout=self.TOOLTIP_TIMEOUT_MS)
             text = tooltip.inner_text().strip()
         except AssertionError:
             return "Hovering the confidence rating produced no comment tooltip."
@@ -421,7 +431,7 @@ class DeliverableSection:
             return "Confidence rating's hover comment is empty."
         return None
 
-    def expand(self, timeout_ms: int = 5_000) -> None:
+    def expand(self, timeout_ms: int = EXPAND_TIMEOUT_MS) -> None:
         body = self._layout_body.first
         if body.count() > 0:
             return
@@ -463,13 +473,17 @@ class DeliverableSection:
             return None
         return None if self.confidence_label else "Missing confidence grade."
 
-    def content_issues(self) -> list[str]:
-        layout_container = self._layout_body
-        if layout_container.count() == 0:
-            return ["Content tab never rendered (section may not have finished generating)."]
+    def _content_container(self) -> Locator | None:
+        """The Content tab's body: the element just before the Layout tab's."""
+        if self._layout_body.count() == 0:
+            return None
+        container = self._layout_body.first.locator("xpath=../preceding-sibling::div[1]")
+        return container if container.count() else None
 
-        content_container = layout_container.first.locator("xpath=../preceding-sibling::div[1]")
-        if content_container.count() == 0:
+    def content_issues(self) -> list[str]:
+        if self._layout_body.count() == 0:
+            return ["Content tab never rendered (section may not have finished generating)."]
+        if self._content_container() is None:
             return []
 
         # the readable walk, not inner_text: the "Figure colours" legend above the text would hide an empty or raw
@@ -482,16 +496,13 @@ class DeliverableSection:
         return []
 
     def content_text(self) -> str:
-        layout_container = self._layout_body
-        if layout_container.count() == 0:
-            return ""
-        content_container = layout_container.first.locator("xpath=../preceding-sibling::div[1]")
-        if content_container.count() == 0:
+        content_container = self._content_container()
+        if content_container is None:
             return ""
         text = content_container.evaluate(_READABLE_TEXT_JS)
         return text.strip().removeprefix("Section’s content").strip()
 
-    def source_titles(self, settle_ms: int = 1_200) -> list[str]:
+    def source_titles(self, settle_ms: int = SOURCES_CARD_SETTLE_MS) -> list[str]:
         return list(dict.fromkeys(title for title in self.source_rows(settle_ms) if title))
 
     def citation_count(self) -> int:
@@ -501,27 +512,26 @@ class DeliverableSection:
         refs = self.locator.locator('button[aria-label^="Show reference"]')
         if refs.count() == 0:
             return None
+        # dispatched rather than clicked: the buttons live in the Content tab, usually hidden behind the Layout tab
         refs.first.dispatch_event("click")
         card_heading = self.locator.page.locator("button span", has_text=re.compile(r"^\s*Data sources\s*$"))
         try:
-            expect(card_heading.first).to_be_visible(timeout=5_000)
+            expect(card_heading.first).to_be_visible(timeout=self.SOURCES_CARD_TIMEOUT_MS)
         except AssertionError:
             return None
         return card_heading.first.locator("xpath=ancestor::div[contains(@class, 'rounded-lg')][1]")
 
-    def source_rows(self, settle_ms: int = 1_200) -> list[str]:
+    def source_rows(self, settle_ms: int = SOURCES_CARD_SETTLE_MS) -> list[str]:
         """Full titles of the sources this section cites, as the Sources side panel lists them. Clicking one of the
         section's "Show reference N in sources" citation buttons switches the (open-by-default) panel to a "Data
         sources" card scoped to this section; titles are read from each row's title attribute, since the visible text
         is ellipsis-truncated. N is not always the row index (document page citations share one row, confirmed
         2026-10-31), so this returns the whole card rather than mapping each reference. A section with no citation
-        buttons cites no sources of its own and returns []. source_rows() is the same list as shown, one entry per row,
-        blank where a row has no readable name — duplicates and blanks are what the Sources check looks for."""
-        # dispatched rather than clicked: the buttons live in the Content tab, usually hidden behind the Layout tab
+        buttons cites no sources of its own and returns []. One entry per row as shown, blank where a row has no
+        readable name — duplicates and blanks are what the Sources check looks for (source_titles() drops both)."""
         card = self._open_sources_card()
         if card is None:
             return []
-        # the card swaps in place when moving between sections, so give it time to re-render with this section's rows
         self.locator.page.wait_for_timeout(settle_ms)
         return card.locator('div[role="button"]').evaluate_all(
             """rows => rows.map((row) => {
@@ -530,7 +540,7 @@ class DeliverableSection:
             })"""
         )
 
-    def source_click_issue(self, timeout_ms: int = 15_000) -> str | None:
+    def source_click_issue(self, timeout_ms: int = SOURCE_OPEN_TIMEOUT_MS) -> str | None:
         """Clicks this section's first source (criterion D2) and checks something opens: a web source opens in a new
         tab (confirmed 2026-11-03), and a 404/410 or 5xx answer there is a broken link. Bot walls (401/403/429) aren't
         judged — publishers often refuse automated browsers. None when the section cites nothing."""
@@ -538,7 +548,7 @@ class DeliverableSection:
         if card is None:
             return None
         page = self.locator.page
-        page.wait_for_timeout(1_200)
+        page.wait_for_timeout(self.SOURCES_CARD_SETTLE_MS)
         row = card.locator('div[role="button"]').first
         if row.count() == 0:
             return None
@@ -571,14 +581,15 @@ class DeliverableSection:
 
     def slide_facts(self) -> list[dict]:
         """Per slide: header {text, font} or None, sources [{text, font}], pageTexts, chartTexts, texts,
-        boldRuns [{text, runs}], hasChart — see _SLIDE_FACTS_JS."""
+        boldRuns [{text, runs}], hasChart, doc, cover — see _SLIDE_FACTS_JS."""
         if self._layout_body.count() == 0:
             return []
         self.show_layout_tab()
         return self._layout_body.first.evaluate(_SLIDE_FACTS_JS)
 
     def _layout_elements(self) -> list[dict]:
-        """[{id, kind: text|table|chart|image|other, text}] for every top-level element of every slide."""
+        """[{id, kind: text|table|chart|image|other, text}] for every leaf element of every slide (grid and compound
+        blocks replaced by their cells)."""
         return self._layout_body.first.evaluate(_LAYOUT_ELEMENTS_JS)
 
     def layout_text(self) -> str:
@@ -668,17 +679,17 @@ class DeliverableSection:
             for chart_id in self._layout_body.first.evaluate(_EMPTY_CHARTS_JS)
         ]
 
-    def show_content_tab(self) -> None:
-        tab = self.locator.get_by_role("tab", name="Content")
+    def _show_tab(self, name: str) -> None:
+        tab = self.locator.get_by_role("tab", name=name)
         if tab.count():
             tab.click()
-            self.locator.page.wait_for_timeout(300)
+            self.locator.page.wait_for_timeout(self.RENDER_SETTLE_MS)
+
+    def show_content_tab(self) -> None:
+        self._show_tab("Content")
 
     def show_layout_tab(self) -> None:
-        tab = self.locator.get_by_role("tab", name="Layout")
-        if tab.count():
-            tab.click()
-            self.locator.page.wait_for_timeout(300)
+        self._show_tab("Layout")
 
     def screenshot(self, path: str) -> None:
         # The layout container is its own scroll box (max-height: 85vh, overflow-y: auto), and the
@@ -710,9 +721,9 @@ class DeliverableSection:
                     if needed <= page.viewport_size["height"]:
                         break
                     page.set_viewport_size({"width": viewport["width"], "height": needed})
-                    page.wait_for_timeout(300)
+                    page.wait_for_timeout(self.RENDER_SETTLE_MS)
             self.locator.evaluate("(el) => el.scrollIntoView({block: 'start'})")
-            page.wait_for_timeout(300)
+            page.wait_for_timeout(self.RENDER_SETTLE_MS)
             self.locator.screenshot(path=path)
         finally:
             for i, (max_height, height, overflow_y) in enumerate(saved_styles):

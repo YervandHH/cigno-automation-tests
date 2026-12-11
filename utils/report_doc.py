@@ -1,3 +1,6 @@
+"""Helpers shared by the report builders: the claude CLI runner, screenshot trimming and embedding, and the chat
+results that scripts/collect_chat_results.py leaves for the next deliverable report."""
+
 import base64
 import html
 import re
@@ -13,16 +16,15 @@ CHAT_RESULTS_ASSETS_DIR = config.ROOT_DIR / f".chat-results-assets-{config.ENV}"
 
 CLAUDE_BIN = shutil.which("claude") or "/opt/homebrew/bin/claude"
 CLAUDE_AVAILABLE = Path(CLAUDE_BIN).exists()
+# Read stays allowed: the visual reviews hand claude a screenshot path (relative to the repo root, the cwd) to open.
 CLAUDE_DISALLOWED_TOOLS = "Bash,Edit,Write,WebFetch,WebSearch,Agent,Artifact,NotebookEdit"
 # allow_web=True (client facts research only): web search and page fetches allowed, everything else still off
 CLAUDE_WEB_TOOLS = "WebSearch,WebFetch"
 CLAUDE_DISALLOWED_TOOLS_WEB = "Bash,Edit,Write,Agent,Artifact,NotebookEdit"
 
-# Claude's issue sentences quote the exact offending phrase(s) verbatim (see
-# CONTENT_LAYOUT_MATCH_STRICT_SYSTEM_PROMPT and VISION_SYSTEM_PROMPT) — bolding those quoted spans
-# lets a reviewer spot the actual conflicting wording at a glance instead of re-reading the
-# whole sentence. Runs on already-html.escape()'d text, so it only ever matches/wraps text
-# that's already safe.
+# Findings quote the offending wording in double quotes (the coherence, client facts and strict Content/Layout Match
+# reviews) — bolding the quoted spans lets a reviewer spot it at a glance. Runs on already-html.escape()'d text, so it
+# only ever wraps text that's already safe.
 _QUOTED_SPAN_RE = re.compile(r"&quot;.*?&quot;")  # not [^&]: escaped ' and & inside a quote are entities too
 
 

@@ -1,20 +1,16 @@
-import time
-
 import allure
 import pytest
 
-from utils import config
 from utils.api_auth import api_login
 from utils.cigno_api import CignoApi
+from utils.deliverable_cases import qa_project_name
 from utils.deliverable_prompts import CLIENT_WEBSITES
 
 
 @pytest.fixture(scope="session")
-def api_session(playwright, base_url: str):
+def api_session(playwright, base_url: str, credentials: tuple[str, str]):
     """Logged in over HTTP (utils/api_auth.py) — no browser anywhere in the API run."""
-    if not config.TEST_USER_EMAIL or not config.TEST_USER_PASSWORD:
-        pytest.skip(f"TEST_USER_EMAIL / TEST_USER_PASSWORD not set in .env.{config.ENV}")
-    context = api_login(playwright, base_url, config.TEST_USER_EMAIL, config.TEST_USER_PASSWORD)
+    context = api_login(playwright, base_url, *credentials)
     yield context
     context.dispose()
 
@@ -28,8 +24,7 @@ def cigno_api(api_session) -> CignoApi:
 def api_project(cigno_api: CignoApi):
     def make(client_label: str) -> tuple[str, str, str]:
         """Returns (project_id, project_name, client_id)."""
-        suffix = str(int(time.time() * 1000))
-        project_name = f"{client_label} QA Automation Project {suffix}"
+        project_name = qa_project_name(client_label)
 
         with allure.step(f"Set up project for this deliverable case under client {client_label}"):
             client_id = cigno_api.client_id(client_label)

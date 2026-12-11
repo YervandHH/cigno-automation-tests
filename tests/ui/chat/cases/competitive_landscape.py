@@ -1,6 +1,4 @@
-import os
-import random
-
+from tests.ui.chat.cases.seeding import seeded_rng
 from utils.slug import slug
 
 PAIRS = [
@@ -120,11 +118,10 @@ def _build_case(pair: tuple) -> dict:
         "company_b": company_b,
         "country": country,
         "sector": sector,
+        # a reply naming one of these has invented a geography the thread never mentioned
         "other_countries": other_countries,
     }
 
 
 def make_random_cases(count: int) -> list[dict]:
-    seed = os.environ.get(SEED_ENV_VAR)
-    rng = random.Random(int(seed)) if seed else random.Random()
-    return [_build_case(pair) for pair in rng.sample(PAIRS, count)]
+    return [_build_case(pair) for pair in seeded_rng(SEED_ENV_VAR).sample(PAIRS, count)]

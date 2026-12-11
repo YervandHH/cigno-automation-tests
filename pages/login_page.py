@@ -5,6 +5,9 @@ from pages.base_page import BasePage
 
 
 class LoginPage(BasePage):
+    FILL_ATTEMPTS = 3
+    REFILL_PAUSE_MS = 500
+
     def __init__(self, page: Page):
         super().__init__(page)
         self.auth0_button = page.get_by_role("button", name="Sign In with Auth0")
@@ -38,14 +41,16 @@ class LoginPage(BasePage):
             # Auth0's late autofocus can pull focus back to the email box mid-fill, typing the password onto the
             # email ("…@x.com<password>", password empty) — seen with two browsers logging in at once. Refill until
             # both fields hold what was typed; compared in Python so a failure never prints the password.
-            for _ in range(3):
+            for _ in range(self.FILL_ATTEMPTS):
                 self.email_input.fill(email)
                 self.password_input.fill(password)
                 if self.email_input.input_value() == email and self.password_input.input_value() == password:
                     break
-                self.page.wait_for_timeout(500)
+                self.page.wait_for_timeout(self.REFILL_PAUSE_MS)
             else:
-                raise AssertionError("Auth0 login form did not keep the typed email/password after 3 attempts")
+                raise AssertionError(
+                    f"Auth0 login form did not keep the typed email/password after {self.FILL_ATTEMPTS} attempts"
+                )
             self.continue_button.click()
 
     @allure.step("Expect login error")

@@ -1,3 +1,6 @@
+"""Claude reviews of what a deliverable says: each section on its own (Section Coherence), all sections together
+(Cross-Section Coherence) and the whole against its brief (Brief Fidelity)."""
+
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime

@@ -1,3 +1,8 @@
+"""Fernet-encrypt the .env.* files so they can be committed, keyed by ENV_SECRET_KEY.
+
+utils/config.py decrypts .env.shared.enc and .env.<ENV>.enc in memory when there is no plaintext file; `decrypt`
+writes the plaintext file back out for editing (re-`encrypt` it afterwards)."""
+
 import argparse
 import os
 import sys

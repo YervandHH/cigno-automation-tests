@@ -1,3 +1,7 @@
+"""Save the chat regression's results from allure-results/ (with failure screenshots) to chat-results-<ENV>.json,
+which the next QA report merges in."""
+
+import argparse
 import json
 import re
 import shutil
@@ -82,6 +86,7 @@ def load_chat_test_results() -> list[dict]:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=__doc__).parse_args()
     if not RESULTS_DIR.is_dir():
         print(f"{RESULTS_DIR} not found — did the chat regression suite run?", file=sys.stderr)
         return 0

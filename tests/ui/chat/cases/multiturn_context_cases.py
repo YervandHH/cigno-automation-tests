@@ -1,7 +1,7 @@
-import os
 import random
 
 from tests.ui.chat.cases.competitive_landscape import PAIRS
+from tests.ui.chat.cases.seeding import generate_cases
 from utils.slug import slug
 
 BANKS = sorted({name for a, b, _, sector in PAIRS if "bank" in sector.lower() for name in (a, b)})
@@ -40,10 +40,4 @@ CASE_GENERATORS = [_recall_scope_case]
 
 
 def make_random_cases(count: int) -> list[dict]:
-    seed = os.environ.get(SEED_ENV_VAR)
-    rng = random.Random(int(seed)) if seed else random.Random()
-    if count <= len(CASE_GENERATORS):
-        generators = rng.sample(CASE_GENERATORS, count)
-    else:
-        generators = [rng.choice(CASE_GENERATORS) for _ in range(count)]
-    return [gen(rng) for gen in generators]
+    return generate_cases(SEED_ENV_VAR, CASE_GENERATORS, count)

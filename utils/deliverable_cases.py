@@ -1,6 +1,7 @@
 """Parametrized deliverable cases shared by the UI and API generation runs, so both cover the same types/briefs."""
 
 import random
+import time
 
 import pytest
 
@@ -20,16 +21,46 @@ def document_for_type(type_label: str):
     return matches[0] if matches else FIXTURES_DIR / SAMPLE_DOCUMENT
 
 
+def scope_field_values(type_slug: str, extra_fields: dict) -> dict[str, str]:
+    """The type's scope fields that have a value, as {field label: text} (a list joined with ", ")."""
+    return {
+        scope_field.label: ", ".join(value) if isinstance(value, list) else value
+        for scope_field in DELIVERABLE_TYPES[type_slug].scope_fields
+        if (value := extra_fields.get(scope_field.key)) is not None
+    }
+
+
 def compose_brief(type_slug: str, prompt: str | None, extra_fields: dict, client_label: str) -> str:
     """The brief-first flow has no type picker or scope form: the brief is all the app gets, so the type's scope
     fields go into it as "Label: value" lines, and a type without a stored brief gets a one-line one."""
-    deliverable_type = DELIVERABLE_TYPES[type_slug]
-    lines = [prompt or f"Build a {deliverable_type.label} deliverable for {client_label}."]
-    for scope_field in deliverable_type.scope_fields:
-        value = extra_fields.get(scope_field.key)
-        if value:
-            lines.append(f"{scope_field.label}: {', '.join(value) if isinstance(value, list) else value}")
+    lines = [prompt or f"Build a {DELIVERABLE_TYPES[type_slug].label} deliverable for {client_label}."]
+    lines += [f"{label}: {value}" for label, value in scope_field_values(type_slug, extra_fields).items() if value]
     return "\n".join(lines)
+
+
+def qa_project_name(client_label: str) -> str:
+    """A new project per case, so each run's deliverables are easy to find (and to clean up)."""
+    return f"{client_label} QA Automation Project {int(time.time() * 1000)}"
+
+
+class Manifest(list):
+    """The cases a deliverable run started (or failed to start), as the results collector reads them. `entry` is the
+    case's own fields (type_label, question, document_path, runner, output_format …)."""
+
+    def started(self, entry: dict, deliverable_url: str, **extra) -> None:
+        self.append({**entry, "deliverable_url": deliverable_url, "status": "started", **extra})
+
+    def started_via_api(self, entry: dict, started: dict) -> None:
+        """`started` is what the API runners' create_and_generate* return."""
+        self.started(
+            entry,
+            f"{config.BASE_URL}/deliverable/{started['deliverable_id']}",
+            run_id=started["run_id"],
+            workflow_id=started["workflow_id"],
+        )
+
+    def failed(self, entry: dict, error: Exception) -> None:
+        self.append({**entry, "deliverable_url": None, "status": "failed", "error": str(error)})
 
 
 def _random_brief(type_slug: str):

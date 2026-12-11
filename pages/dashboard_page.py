@@ -1,7 +1,7 @@
 import re
 
 import allure
-from playwright.sync_api import Page, expect
+from playwright.sync_api import expect
 
 from pages.base_page import BasePage
 from utils import config
@@ -12,9 +12,6 @@ _APP_URL = re.compile(rf"^{re.escape(config.BASE_URL.rstrip('/'))}/(?!api/auth|u
 
 class DashboardPage(BasePage):
     LOAD_TIMEOUT_MS = 30_000
-
-    def __init__(self, page: Page):
-        super().__init__(page)
 
     @allure.step("Expect dashboard to be loaded")
     def expect_loaded(self) -> None:
