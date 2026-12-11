@@ -3,7 +3,6 @@ import json
 import allure
 import pytest
 
-from utils import config
 from utils.custom_workflow_api import CustomWorkflowApi, compare_plan_to_selection
 from utils.custom_workflow_cases import (
     ADHOC_LABEL,
@@ -14,16 +13,13 @@ from utils.custom_workflow_cases import (
 )
 
 
-def _record_started(manifest, entry, started):
-    manifest.append(
-        {
-            **entry,
-            "deliverable_url": f"{config.BASE_URL}/deliverable/{started['deliverable_id']}",
-            "status": "started",
-            "run_id": started["run_id"],
-            "workflow_id": started["workflow_id"],
-        }
-    )
+def _check_framed_deliverable(cigno_api, started: dict, picked_agents: list[str], attachment_name: str) -> None:
+    changes = compare_plan_to_selection(started["plan"], picked_agents)
+    allure.attach(json.dumps(changes, indent=2), name=attachment_name, attachment_type=allure.attachment_type.JSON)
+    assert started["deliverable_id"] and started["run_id"] and started["workflow_id"]
+    stored = cigno_api.get(f"/api/deliverables/{started['deliverable_id']}")
+    assert stored["project_type"] == "custom_project"
+    assert len(stored["custom_project_agents"]) == len(started["plan"]["tracks"])
 
 
 @allure.feature("Custom workflow")
@@ -35,18 +31,10 @@ def test_create_custom_workflow_deliverable_via_api(cigno_api, manifest):
     try:
         started = CustomWorkflowApi(cigno_api).create_and_generate(CUSTOM_WORKFLOW_AGENTS, CUSTOM_WORKFLOW_PROMPT)
     except Exception as e:
-        manifest.append({**entry, "deliverable_url": None, "status": "failed", "error": str(e)})
+        manifest.failed(entry, e)
         raise
-    _record_started(manifest, entry, started)
-
-    changes = compare_plan_to_selection(started["plan"], CUSTOM_WORKFLOW_AGENTS)
-    allure.attach(
-        json.dumps(changes, indent=2), name="framing vs picked agents", attachment_type=allure.attachment_type.JSON
-    )
-    assert started["deliverable_id"] and started["run_id"] and started["workflow_id"]
-    stored = cigno_api.get(f"/api/deliverables/{started['deliverable_id']}")
-    assert stored["project_type"] == "custom_project"
-    assert len(stored["custom_project_agents"]) == len(started["plan"]["tracks"])
+    manifest.started_via_api(entry, started)
+    _check_framed_deliverable(cigno_api, started, CUSTOM_WORKFLOW_AGENTS, "framing vs picked agents")
 
 
 @allure.feature("Custom workflow")
@@ -61,7 +49,7 @@ def test_generate_from_saved_custom_workflow_via_api(cigno_api, manifest, case):
     try:
         saved, created = flow.ensure_saved(case.name, case.brief, case.agents)
     except Exception as e:
-        manifest.append({**entry, "deliverable_url": None, "status": "failed", "error": str(e)})
+        manifest.failed(entry, e)
         raise
     allure.attach(
         f"{case.name}: {'created' if created else 'already saved — used as is'} ({saved['_id']})",
@@ -75,15 +63,7 @@ def test_generate_from_saved_custom_workflow_via_api(cigno_api, manifest, case):
     try:
         started = flow.create_and_generate_from_saved(saved)
     except Exception as e:
-        manifest.append({**entry, "deliverable_url": None, "status": "failed", "error": str(e)})
+        manifest.failed(entry, e)
         raise
-    _record_started(manifest, entry, started)
-
-    changes = compare_plan_to_selection(started["plan"], [a["name"] for a in saved["agents"]])
-    allure.attach(
-        json.dumps(changes, indent=2), name="framing vs saved agents", attachment_type=allure.attachment_type.JSON
-    )
-    assert started["deliverable_id"] and started["run_id"] and started["workflow_id"]
-    stored = cigno_api.get(f"/api/deliverables/{started['deliverable_id']}")
-    assert stored["project_type"] == "custom_project"
-    assert len(stored["custom_project_agents"]) == len(started["plan"]["tracks"])
+    manifest.started_via_api(entry, started)
+    _check_framed_deliverable(cigno_api, started, [a["name"] for a in saved["agents"]], "framing vs saved agents")

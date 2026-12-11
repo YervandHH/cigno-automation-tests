@@ -25,7 +25,6 @@ def test_generate_deliverable_via_api(
     extra_fields,
     client_label,
 ):
-    brief = prompt or ""
     document_path = document_for_type(type_label) if required_document else None
     entry = {
         "type_label": type_label,
@@ -51,25 +50,16 @@ def test_generate_deliverable_via_api(
             started = cigno_api.create_and_generate_deliverable(
                 project_id=project_id,
                 type_slug=type_slug,
-                brief=brief,
+                brief=prompt or "",
                 extra_fields=extra_fields,
                 document_path=document_path,
                 client_name=client_label,
                 project_name=project_name,
             )
     except Exception as e:
-        manifest.append({**entry, "deliverable_url": None, "status": "failed", "error": str(e)})
+        manifest.failed(entry, e)
         raise
-
-    manifest.append(
-        {
-            **entry,
-            "deliverable_url": f"{config.BASE_URL}/deliverable/{started['deliverable_id']}",
-            "status": "started",
-            "run_id": started["run_id"],
-            "workflow_id": started["workflow_id"],
-        }
-    )
+    manifest.started_via_api(entry, started)
 
     if config.DELIVERABLE_FLOW == "brief":
         stored = cigno_api.get(f"/api/deliverables/{started['deliverable_id']}")

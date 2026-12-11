@@ -21,6 +21,17 @@ PAGE_SIZE = 100
 MAX_PAGES = 10
 
 
+def _get(path: str, params: dict | None = None) -> dict | None:
+    """None for any failure (unreachable, error status, not JSON): karapp data only enriches the report."""
+    try:
+        response = requests.get(
+            f"{config.KARAPP_BASE_URL}{path}", headers={"X-API-Key": config.KARAPP_API_KEY}, params=params, timeout=30
+        )
+        return response.json() if response.ok else None
+    except (requests.RequestException, ValueError):
+        return None
+
+
 def _timing(execution: dict) -> dict:
     started_at = execution.get("startedAt")
     completed_at = execution.get("completedAt")
@@ -42,17 +53,10 @@ def fetch_execution(run_id: str, type_slug: str | None = None) -> dict | None:
     if not workflow_id or not config.KARAPP_API_KEY or not run_id:
         return None
 
-    url = f"{config.KARAPP_BASE_URL}/workflows/{workflow_id}/executions"
-    headers = {"X-API-Key": config.KARAPP_API_KEY}
-
     offset = 0
     for _ in range(MAX_PAGES):
-        try:
-            response = requests.get(url, headers=headers, params={"offset": offset, "pageSize": PAGE_SIZE}, timeout=30)
-            if not response.ok:
-                return None
-            data = response.json()
-        except (requests.RequestException, ValueError):
+        data = _get(f"/workflows/{workflow_id}/executions", {"offset": offset, "pageSize": PAGE_SIZE})
+        if data is None:
             return None
 
         for execution in data.get("executions", []):
@@ -69,14 +73,7 @@ def fetch_execution(run_id: str, type_slug: str | None = None) -> dict | None:
 def fetch_execution_detail(execution_id: str) -> dict | None:
     if not config.KARAPP_API_KEY or not execution_id:
         return None
-    url = f"{config.KARAPP_BASE_URL}/workflows/executions/{execution_id}"
-    try:
-        response = requests.get(url, headers={"X-API-Key": config.KARAPP_API_KEY}, timeout=30)
-        if not response.ok:
-            return None
-        return response.json()
-    except (requests.RequestException, ValueError):
-        return None
+    return _get(f"/workflows/executions/{execution_id}")
 
 
 def total_cost(execution_id: str) -> float | None:

@@ -56,7 +56,9 @@ def main() -> int:
         for r in results:
             detail = r["karapp_status"] or ""
             if r["seconds"] is not None:
-                detail += f" after {_duration(r['seconds'])}" if r["completed_at"] else f" for {_duration(r['seconds'])}"
+                detail += (
+                    f" after {_duration(r['seconds'])}" if r["completed_at"] else f" for {_duration(r['seconds'])}"
+                )
             if r["error"]:
                 detail += f" — {r['error']}"
             print(f"{r['type_label']:<{width}}  {r['state']:<11}  {detail.strip()}")

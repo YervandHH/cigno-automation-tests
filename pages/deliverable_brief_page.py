@@ -30,6 +30,17 @@ class DeliverableBriefPage(BasePage):
     FRAMING_TIMEOUT_MS = 120_000
     STEP_ADVANCE_TIMEOUT_S = 10
     UPLOAD_TIMEOUT_S = 30
+    # a panel or control the previous click brings up
+    PANEL_TIMEOUT_MS = 10_000
+    # a click's own effect: an option taking, a button enabling, controls re-rendering
+    SETTLE_TIMEOUT_MS = 5_000
+    BUILD_CARD_TIMEOUT_MS = 15_000
+    GENERATION_START_TIMEOUT_MS = 30_000
+    # per Suggest click: the POST that opens the work session, then the page moving onto its chatId
+    WORK_SESSION_REQUEST_TIMEOUT_MS = 10_000
+    WORK_SESSION_URL_TIMEOUT_MS = 30_000
+    POLL_INTERVAL_MS = 200
+    FRAMING_POLL_INTERVAL_MS = 1_000
 
     # The pause before the main idea + storyline round (Cigno picking the sections) ran 6-12 min on dev on 2026-11-15
     # (up to 706s after Suggest structure), plus up to RELOAD_EVERY_S before a reload shows it
@@ -94,23 +105,27 @@ class DeliverableBriefPage(BasePage):
         """True for the typed flow (Standard project + type catalog), False for brief-first."""
         if self.build_a_deliverable_button.is_visible():
             self.build_a_deliverable_button.click()
-        expect(self.proceed_button.or_(self.standard_project_button).first).to_be_visible(timeout=15_000)
+        expect(self.proceed_button.or_(self.standard_project_button).first).to_be_visible(
+            timeout=self.BUILD_CARD_TIMEOUT_MS
+        )
         # the start cards render with the panel; give them a moment so an absent one is really absent
         with contextlib.suppress(AssertionError):
-            expect(self.standard_project_button.or_(self.catalog_start_card).first).to_be_visible(timeout=5_000)
+            expect(self.standard_project_button.or_(self.catalog_start_card).first).to_be_visible(
+                timeout=self.SETTLE_TIMEOUT_MS
+            )
         return self.standard_project_button.is_visible()
 
     @allure.step("Choose Standard project")
     def click_standard_project(self) -> None:
         self.standard_project_button.click()
-        expect(self.catalog_panel).to_be_visible(timeout=10_000)
+        expect(self.catalog_panel).to_be_visible(timeout=self.PANEL_TIMEOUT_MS)
 
     @allure.step("Select deliverable type: {type_label}")
     def select_type(self, type_label: str) -> None:
         self._type_label = type_label
         self.page.get_by_text(type_label, exact=True).click()
         self.catalog_panel.locator("button").first.click()
-        expect(self.catalog_panel).to_be_hidden(timeout=10_000)
+        expect(self.catalog_panel).to_be_hidden(timeout=self.PANEL_TIMEOUT_MS)
 
     @allure.step("Paste brief: {text}")
     def set_brief(self, text: str) -> None:
@@ -157,9 +172,9 @@ class DeliverableBriefPage(BasePage):
                     self._card().locator('input[type="file"]')
                 )
                 with contextlib.suppress(AssertionError):
-                    expect(controls.first).to_be_attached(timeout=5_000)
+                    expect(controls.first).to_be_attached(timeout=self.SETTLE_TIMEOUT_MS)
                 return
-            self.page.wait_for_timeout(200)
+            self.page.wait_for_timeout(self.POLL_INTERVAL_MS)
 
     def _wait_for_upload(self, timeout_s: float = UPLOAD_TIMEOUT_S) -> None:
         """Until the uploaded file is accepted (Looks right enabled) or the card moves on by itself."""
@@ -169,7 +184,7 @@ class DeliverableBriefPage(BasePage):
                 self.looks_right_button.count() > 0 and self.looks_right_button.first.is_enabled()
             ):
                 return
-            self.page.wait_for_timeout(250)
+            self.page.wait_for_timeout(self.POLL_INTERVAL_MS)
 
     def _value_for_field(self, title: str, field_values: dict[str, str]) -> str:
         if title.lower() == "deliverable name":
@@ -218,7 +233,7 @@ class DeliverableBriefPage(BasePage):
 
             value = self._value_for_field(title, field_values)
             self._current_textarea().fill(value)
-            expect(self.looks_right_button).to_be_enabled(timeout=5_000)
+            expect(self.looks_right_button).to_be_enabled(timeout=self.SETTLE_TIMEOUT_MS)
             self.looks_right_button.click()
             self._wait_for_next_step(title)
 
@@ -236,7 +251,7 @@ class DeliverableBriefPage(BasePage):
             if self.generate_deliverable_button.is_visible():
                 self.generate_deliverable_button.click()
             try:
-                expect(cancel_generation_button).to_be_visible(timeout=30_000)
+                expect(cancel_generation_button).to_be_visible(timeout=self.GENERATION_START_TIMEOUT_MS)
                 return
             except AssertionError:
                 if attempt == self.GENERATE_START_MAX_ATTEMPTS:
@@ -271,13 +286,13 @@ class DeliverableBriefPage(BasePage):
         # so click again only while that request hasn't gone out — a second click can't start a second framing.
         for attempt in range(1, self.FRAMING_START_ATTEMPTS + 1):
             try:
-                with self.page.expect_request(_is_new_work_session, timeout=10_000):
+                with self.page.expect_request(_is_new_work_session, timeout=self.WORK_SESSION_REQUEST_TIMEOUT_MS):
                     self.proceed_button.click()
                 break
             except PlaywrightTimeoutError:
                 if attempt == self.FRAMING_START_ATTEMPTS:
                     raise AssertionError("Suggest structure/storyline did not start a work session") from None
-        expect(self.page).to_have_url(re.compile(r"chatId=ccs_"), timeout=30_000)
+        expect(self.page).to_have_url(re.compile(r"chatId=ccs_"), timeout=self.WORK_SESSION_URL_TIMEOUT_MS)
         return self.page.url.split("chatId=")[1].split("&")[0]
 
     def _live_step_marker(self) -> str:
@@ -304,9 +319,9 @@ class DeliverableBriefPage(BasePage):
             for choice in choices:
                 choice.click()
                 # Next / Send answers with the live question unanswered does nothing, so make sure the pick took
-                expect(choice).to_have_attribute("aria-checked", "true", timeout=5_000)
+                expect(choice).to_have_attribute("aria-checked", "true", timeout=self.SETTLE_TIMEOUT_MS)
         try:
-            expect(self.advance_button.first).to_be_visible(timeout=10_000)
+            expect(self.advance_button.first).to_be_visible(timeout=self.PANEL_TIMEOUT_MS)
         except AssertionError:
             if not self.live_options.count():
                 return False  # the card moved on by itself between the check and now
@@ -316,7 +331,7 @@ class DeliverableBriefPage(BasePage):
         # group still shows this step's answer as checked, and the loop would press Next past an unanswered question.
         deadline = time.monotonic() + self.STEP_ADVANCE_TIMEOUT_S
         while time.monotonic() < deadline and self.live_options.count() and self._live_step_marker() == before:
-            self.page.wait_for_timeout(200)
+            self.page.wait_for_timeout(self.POLL_INTERVAL_MS)
         return True
 
     def _is_framed(self) -> bool:
@@ -357,7 +372,7 @@ class DeliverableBriefPage(BasePage):
                     )
                 self.page.reload()
                 last_activity = time.monotonic()
-            self.page.wait_for_timeout(1_000)
+            self.page.wait_for_timeout(self.FRAMING_POLL_INTERVAL_MS)
         raise AssertionError(f"Framing was not ready to generate after {self.FRAMED_TIMEOUT_S}s")
 
     @allure.step("Pick a Word template as the output")
@@ -366,15 +381,15 @@ class DeliverableBriefPage(BasePage):
         is already picked, else picks the first (an org's uploaded one comes before the system "Cigno default"). A
         card toggles, so clicking a picked one would unpick it."""
         cards = self.page.get_by_test_id("framing-word-template-picker").last.get_by_test_id("layout-card")
-        expect(cards.first).to_be_visible(timeout=10_000)
+        expect(cards.first).to_be_visible(timeout=self.PANEL_TIMEOUT_MS)
         picked = cards.and_(self.page.locator('[aria-pressed="true"]'))
         if not picked.count():
             cards.first.click()
-        expect(picked).to_have_count(1, timeout=5_000)
+        expect(picked).to_have_count(1, timeout=self.SETTLE_TIMEOUT_MS)
 
     @allure.step("Generate document")
     def generate_document(self) -> None:
-        expect(self.generate_document_button.last).to_be_enabled(timeout=10_000)
+        expect(self.generate_document_button.last).to_be_enabled(timeout=self.PANEL_TIMEOUT_MS)
         with contextlib.suppress(Exception):
             allure.attach(self.page.screenshot(), name="ready-to-generate", attachment_type=allure.attachment_type.PNG)
         self.generate_document_button.last.click()

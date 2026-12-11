@@ -20,6 +20,12 @@ class CustomWorkflowPage(DeliverableBriefPage):
     prompt, then the same framing as the brief-first flow (DeliverableBriefPage): start_framing, answer_questions,
     generate_document."""
 
+    SAVED_STRUCTURES_TIMEOUT_MS = 30_000
+    CATALOG_LOAD_TIMEOUT_MS = 15_000
+    STRUCTURE_SELECTED_TIMEOUT_MS = 15_000
+    # how long an existing saved structure's row takes to show up in the search results
+    SAVED_LOOKUP_TIMEOUT_MS = 3_000
+
     def __init__(self, page: Page):
         super().__init__(page)
         self.catalog_search = page.get_by_placeholder("Search the catalog")
@@ -35,10 +41,12 @@ class CustomWorkflowPage(DeliverableBriefPage):
             self.build_a_deliverable_button.click()
         # the saved structures come from their own request; deciding "not saved yet" before it lands would
         # make the caller create a duplicate
-        with self.page.expect_response(_is_saved_structures_list, timeout=30_000):
+        with self.page.expect_response(_is_saved_structures_list, timeout=self.SAVED_STRUCTURES_TIMEOUT_MS):
             self.catalog_start_card.click()
-        expect(self.catalog_panel).to_be_visible(timeout=10_000)
-        expect(self.catalog_panel.get_by_test_id("catalog-row").first).to_be_visible(timeout=15_000)
+        expect(self.catalog_panel).to_be_visible(timeout=self.PANEL_TIMEOUT_MS)
+        expect(self.catalog_panel.get_by_test_id("catalog-row").first).to_be_visible(
+            timeout=self.CATALOG_LOAD_TIMEOUT_MS
+        )
 
     def _search(self, text: str) -> None:
         self.catalog_search.fill(text)
@@ -55,16 +63,18 @@ class CustomWorkflowPage(DeliverableBriefPage):
         for name in names:
             self._search(name)
             row = self._catalog_row(name)
-            expect(row).to_be_visible(timeout=10_000)
+            expect(row).to_be_visible(timeout=self.PANEL_TIMEOUT_MS)
             row.click()
-            expect(self.page.get_by_role("button", name=f"Reorder {name}")).to_be_visible(timeout=10_000)
+            expect(self.page.get_by_role("button", name=f"Reorder {name}")).to_be_visible(timeout=self.PANEL_TIMEOUT_MS)
         self._search("")
 
     def has_saved_structure(self, name: str) -> bool:
         """Whether the account already has a saved custom structure with this name (its row has Edit / Delete)."""
         self._search(name)
         try:
-            expect(self.page.get_by_role("button", name=f"Edit {name}", exact=True)).to_be_visible(timeout=3_000)
+            expect(self.page.get_by_role("button", name=f"Edit {name}", exact=True)).to_be_visible(
+                timeout=self.SAVED_LOOKUP_TIMEOUT_MS
+            )
             return True
         except AssertionError:
             return False
@@ -78,7 +88,7 @@ class CustomWorkflowPage(DeliverableBriefPage):
         self.structure_name_input.fill(name)
         self.structure_brief_input.fill(brief)
         self.dialog_continue_button.click()
-        with self.page.expect_response(_is_saved_structure_create, timeout=30_000) as created:
+        with self.page.expect_response(_is_saved_structure_create, timeout=self.SAVED_STRUCTURES_TIMEOUT_MS) as created:
             self.create_structure_button.click()
         assert created.value.ok, f"Saving the structure failed: POST /api/custom-projects → {created.value.status}"
         self._expect_structure_selected()
@@ -87,7 +97,7 @@ class CustomWorkflowPage(DeliverableBriefPage):
     def use_saved_structure(self, name: str) -> None:
         self._search(name)
         row = self._catalog_row(name)
-        expect(row).to_be_visible(timeout=10_000)
+        expect(row).to_be_visible(timeout=self.PANEL_TIMEOUT_MS)
         row.click()
         self._search("")
         self._expect_structure_selected()
@@ -95,8 +105,8 @@ class CustomWorkflowPage(DeliverableBriefPage):
     def _expect_structure_selected(self) -> None:
         """A selected saved structure shows in the "Structure your deliverable" panel as one "Full structure" block,
         and its saved brief is put in the brief box."""
-        expect(self.page.get_by_text("Full structure")).to_be_visible(timeout=15_000)
-        expect(self.brief_textarea).not_to_have_value("", timeout=5_000)
+        expect(self.page.get_by_text("Full structure")).to_be_visible(timeout=self.STRUCTURE_SELECTED_TIMEOUT_MS)
+        expect(self.brief_textarea).not_to_have_value("", timeout=self.SETTLE_TIMEOUT_MS)
 
     @allure.step("Make sure the saved structure exists: {name}")
     def ensure_saved_structure(self, name: str, brief: str, agents: list[str]) -> bool:

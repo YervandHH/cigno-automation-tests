@@ -25,7 +25,6 @@ import re
 import secrets
 import time
 from pathlib import Path
-from typing import Any
 
 import allure
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -344,8 +343,6 @@ class CustomWorkflowApi:
         # a Word template picked under "Word documents" (captured 2026-12-06): deck_template_id stays as above, the
         # Word one goes out as word_template_id and replaces every section's template
         word_template_id = self.api.word_template_id() if word else None
-        if word_template_id:
-            node_template_id = word_template_id
         timeline = extracted.get("timeline")
         form_values = {**(BRIEF_FIRST_FORM_DEFAULTS if project else {}), **extracted, "is_independent_type": True}
         if deck_template_id:
@@ -411,19 +408,7 @@ class CustomWorkflowApi:
                 "deliverableType": draft["deliverable_type"],
                 "deliverable_form_values": form_values,
             }
-        generation_input = _drop_empty(generation_input)
-        started: dict[str, Any] = self.api.post(
-            "/api/ai/generate-research-v3",
-            {
-                "input": json.dumps(generation_input, ensure_ascii=False),
-                "project_type": PROJECT_TYPE,
-                "deliverableId": deliverable_id,
-            },
-        )
-        if not started.get("runId") or not started.get("workflowId"):
-            raise CignoApiError(
-                f"generate-research-v3 for deliverable {deliverable_id} returned no runId/workflowId: {started}"
-            )
+        started = self.api.start_generation(deliverable_id, PROJECT_TYPE, _drop_empty(generation_input))
         self.api.create_research_pointer(
             deliverable_id, started, title=f"{project['name']} Research" if project else None
         )

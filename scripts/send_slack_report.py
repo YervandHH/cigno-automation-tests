@@ -5,8 +5,7 @@ import requests
 
 from utils import config
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-REPORT_PATH = ROOT_DIR / "allure-report" / "index.html"
+REPORT_PATH = config.ROOT_DIR / "allure-report" / "index.html"
 
 
 def upload_to_slack(report_path: Path, upload_name: str, title: str, initial_comment: str) -> None:

@@ -23,9 +23,12 @@ def test_workspace_users_per_role_and_cleanup(playwright, test_accounts, test_da
 
     accounts = [workspace.owner]
     for role in ROLES:
-        access = {"client_id": client_id} if role == "client_owner" else {}
         if role in ("project_owner", "contributor"):
             access = {"client_id": client_id, "project_id": project_id}
+        elif role == "client_owner":
+            access = {"client_id": client_id}
+        else:
+            access = {}
         account = test_data.user(workspace, role, **access)
         me = account.api(playwright).get("/api/auth/me")
         with allure.step(f"{role}: logged in as {me.get('role')} {me.get('roles')}"):

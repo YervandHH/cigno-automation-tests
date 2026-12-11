@@ -15,6 +15,7 @@ from playwright.sync_api import Browser, Error, Page
 from pages.login_page import LoginPage
 from utils import config
 from utils.api_client import ApiClient
+from utils.deliverable_cases import Manifest
 
 MANIFEST_PATH = config.ROOT_DIR / f"deliverable-manifest-{config.ENV}.json"
 
@@ -88,7 +89,7 @@ def api_client(base_url: str) -> ApiClient:
 # Shared by the UI and API deliverable-generation runs: both append to the manifest the results collector reads.
 @pytest.fixture(scope="session")
 def manifest():
-    cases = []
+    cases = Manifest()
     yield cases
 
     # Merge with whatever is already on disk, keyed by type_label, instead of overwriting it

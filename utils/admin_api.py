@@ -49,6 +49,11 @@ OWNER = "client_org_owner"
 ADMINISTRATOR = "client_org_admin"
 
 
+def _as_list(data: Any, key: str) -> list[dict]:
+    """The dashboard's list endpoints answer with a bare list or wrap it, under `key` or "data"."""
+    return data if isinstance(data, list) else data.get(key) or data.get("data") or []
+
+
 class AdminApiError(AssertionError):
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
@@ -84,8 +89,7 @@ class AdminApi:
 
     def auth0_organization_id(self, name: str = config.QA_AUTH0_ORGANIZATION) -> str:
         if self._auth0_org_ids is None:
-            data = self._call("GET", "/api/auth0-organizations")
-            orgs = data if isinstance(data, list) else data.get("organizations") or data.get("data") or []
+            orgs = _as_list(self._call("GET", "/api/auth0-organizations"), "organizations")
             # the dashboard shows the display name ("Cigno Staging"); `name` is Auth0's slug ("cigno_staging")
             self._auth0_org_ids = {
                 key: org["id"]
@@ -107,8 +111,7 @@ class AdminApi:
         return self._call("POST", "/api/client-organizations", body)["id"]
 
     def firms(self) -> list[dict]:
-        data = self._call("GET", "/api/client-organizations")
-        return data if isinstance(data, list) else data.get("clientOrganizations") or data.get("data") or []
+        return _as_list(self._call("GET", "/api/client-organizations"), "clientOrganizations")
 
     def delete_firm(self, firm_id: str) -> int:
         """Returns how many users were deleted with it."""
@@ -148,6 +151,5 @@ class AdminApi:
         self._call("DELETE", f"/api/users/{user_id}")
 
     def users_with_email(self, email: str) -> list[dict]:
-        data = self._call("GET", "/api/users", params={"search": email})
-        users = data if isinstance(data, list) else data.get("users") or data.get("data") or []
+        users = _as_list(self._call("GET", "/api/users", params={"search": email}), "users")
         return [u for u in users if (u.get("email") or "").lower() == email.lower()]

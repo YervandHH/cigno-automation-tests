@@ -355,7 +355,16 @@ const store = {
   get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(key, value); } catch {} },
 };
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const JOBS_POLL_MS = 2000;         // jobs list + the selected job's log
+const PAGE_POLL_MS = 15000;        // reports + manifest
+const LOG_NEXT_CHUNK_MS = 50;      // the server sends a long log in chunks — fetch the rest right away
+const RESTART_TIMEOUT_MS = 30000;  // how long to wait for a restarted panel to answer again
+const RESTART_FIRST_POLL_MS = 800;
+const RESTART_POLL_MS = 500;
+const ERROR_PREVIEW_CHARS = 160;   // longer manifest errors are cut in the table
 
 let config = null;
 let env = store.get("cp-env", "dev");
@@ -636,7 +645,7 @@ async function refreshLog() {
     }
     logOffset = data.offset;
     logDone = !["queued", "running"].includes(data.status) && data.offset >= data.size;
-    if (data.offset < data.size) setTimeout(refreshLog, 50); // more than one chunk waiting
+    if (data.offset < data.size) setTimeout(refreshLog, LOG_NEXT_CHUNK_MS); // more than one chunk waiting
   } catch {
   } finally {
     logBusy = false;
@@ -680,14 +689,14 @@ $("#banner-action").addEventListener("click", async (e) => {
   restarting = true;
   $("#banner-text").textContent = "Restarting the panel…";
   e.target.disabled = true;
-  const deadline = Date.now() + 30000;
-  await new Promise((r) => setTimeout(r, 800));
+  const deadline = Date.now() + RESTART_TIMEOUT_MS;
+  await sleep(RESTART_FIRST_POLL_MS);
   while (Date.now() < deadline) {
     try {
       await api("/api/config");
       return location.reload();
     } catch {
-      await new Promise((r) => setTimeout(r, 500));
+      await sleep(RESTART_POLL_MS);
     }
   }
   $("#banner-text").textContent = "The panel didn't come back — check the terminal it runs in.";
@@ -713,16 +722,14 @@ $("#jobs").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-job]");
   if (btn) selectJob(btn.dataset.job);
 });
-$("#cancel-job").addEventListener("click", async () => {
-  if (selectedJob && confirm("Cancel this job? A running step is stopped.")) {
-    await api(`/api/jobs/${encodeURIComponent(selectedJob)}/cancel`, { method: "POST" }).catch((err) => alert(err.message));
-    refreshJobs();
-  }
-});
-$("#skip-wait").addEventListener("click", async () => {
-  await api(`/api/jobs/${encodeURIComponent(selectedJob)}/skip-wait`, { method: "POST" }).catch((err) => alert(err.message));
+async function jobAction(action) {
+  await api(`/api/jobs/${encodeURIComponent(selectedJob)}/${action}`, { method: "POST" }).catch((err) => alert(err.message));
   refreshJobs();
+}
+$("#cancel-job").addEventListener("click", () => {
+  if (selectedJob && confirm("Cancel this job? A running step is stopped.")) jobAction("cancel");
 });
+$("#skip-wait").addEventListener("click", () => jobAction("skip-wait"));
 $("#commit-history").addEventListener("click", () => {
   if (confirm(`Promote the reviewed qa-report-pending-history into qa-report-history for ${env}?`)) submitForm($('form[data-kind="cleanup"]'), "commit_history");
 });
@@ -752,6 +759,8 @@ function manifestLabel(m) {
   return `${when} — ${m.cases} deliverable${m.cases === 1 ? "" : "s"}`;
 }
 
+const manifestQuery = (forEnv, name) => `env=${forEnv}${name ? `&name=${encodeURIComponent(name)}` : ""}`;
+
 async function refreshManifestList() {
   const forEnv = env;
   try {
@@ -778,7 +787,7 @@ async function refreshManifest() {
   if (!(await refreshManifestList())) return;
   const forEnv = env, name = selectedManifest[env];
   try {
-    const data = await api(`/api/manifest?env=${forEnv}${name ? `&name=${encodeURIComponent(name)}` : ""}`);
+    const data = await api(`/api/manifest?${manifestQuery(forEnv, name)}`);
     if (forEnv !== env) return;
     $("#manifest-note").textContent = !data.source ? `none for ${env}` :
       data.source === "pending" ? `pending · waiting for the report step` : `archived · ${data.file.replace(".json", "")}`;
@@ -787,7 +796,7 @@ async function refreshManifest() {
     $("#manifest").innerHTML = data.cases.length ? data.cases.map((c) => `
       <tr>
         <td>${esc(c.type_label)}</td>
-        <td><span class="pill s-${statusClass(c.status)}">${esc(c.status)}</span>${c.error ? `<div class="note">${esc(c.error.slice(0, 160))}</div>` : ""}</td>
+        <td><span class="pill s-${statusClass(c.status)}">${esc(c.status)}</span>${c.error ? `<div class="note">${esc(c.error.slice(0, ERROR_PREVIEW_CHARS))}</div>` : ""}</td>
         <td>${generationCell(generation, c)}</td>
         <td>${esc(c.runner || "ui")}</td>
         <td>${c.output_format === "word" ? "Word" : "PPTX"}</td>
@@ -802,7 +811,7 @@ async function refreshManifest() {
 const generationStatus = {};
 const generationClass = { finished: "passed", running: "running", failed: "failed", not_started: "skipped", unknown: "pending" };
 
-function fmtDuration(seconds) {
+function fmtSeconds(seconds) {
   if (seconds == null) return "";
   const m = Math.floor(seconds / 60), h = Math.floor(m / 60);
   return h ? `${h}h ${m % 60}m` : `${m}m`;
@@ -810,12 +819,12 @@ function fmtDuration(seconds) {
 
 function generationCell(generation, c) {
   if (!generation?.results) return `<span class="note">${generation?.checking ? "checking…" : "—"}</span>`;
-  const r = (generation.results || []).find((x) => x.deliverable_url === c.deliverable_url && x.type_label === c.type_label);
+  const r = generation.results.find((x) => x.deliverable_url === c.deliverable_url && x.type_label === c.type_label);
   if (!r) return '<span class="note">—</span>';
   const label = r.state === "failed" && r.karapp_status ? r.karapp_status : r.state.replace("_", " ");
-  const time = r.seconds == null ? "" : r.completed_at ? `took ${fmtDuration(r.seconds)}` : `${fmtDuration(r.seconds)} so far`;
+  const time = r.seconds == null ? "" : r.completed_at ? `took ${fmtSeconds(r.seconds)}` : `${fmtSeconds(r.seconds)} so far`;
   const detail = [time, r.state === "not_started" ? "" : r.error].filter(Boolean).join(" · ");
-  return `<span class="pill s-${generationClass[r.state] || "pending"}">${esc(label)}</span>${detail ? `<div class="note">${esc(detail.slice(0, 160))}</div>` : ""}`;
+  return `<span class="pill s-${generationClass[r.state] || "pending"}">${esc(label)}</span>${detail ? `<div class="note">${esc(detail.slice(0, ERROR_PREVIEW_CHARS))}</div>` : ""}`;
 }
 
 function renderGenerationNote(generation) {
@@ -837,7 +846,7 @@ $("#check-generation").addEventListener("click", async (e) => {
   button.disabled = true;
   refreshManifest();
   try {
-    const data = await api(`/api/manifest/status?env=${forEnv}${name ? `&name=${encodeURIComponent(name)}` : ""}`);
+    const data = await api(`/api/manifest/status?${manifestQuery(forEnv, name)}`);
     generationStatus[key] = data.error ? { error: data.error } : data;
   } catch (err) {
     generationStatus[key] = { error: err.message };
@@ -867,8 +876,8 @@ $("#manifest-select").addEventListener("change", (e) => {
   if (selectedJob) selectJob(selectedJob);
   refreshReports();
   refreshManifest();
-  setInterval(() => { refreshJobs(); refreshLog(); }, 2000);
-  setInterval(() => { refreshReports(); refreshManifest(); }, 15000);
+  setInterval(() => { refreshJobs(); refreshLog(); }, JOBS_POLL_MS);
+  setInterval(() => { refreshReports(); refreshManifest(); }, PAGE_POLL_MS);
 })();
 </script>
 </body>
